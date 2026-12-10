@@ -13,8 +13,7 @@ class BookingRepository {
   // Server the services come from (see auth_providers' catalog client), so a
   // service's diagnostics are looked up where that service actually lives.
   final ApiTarget _catalogClient;
-  BookingRepository(this._client, {required ApiTarget catalogClient})
-      : _catalogClient = catalogClient;
+  BookingRepository(this._client, {required this._catalogClient});
 
   Future<List<CustomerProductSummary>> listProducts(String customerId) async {
     final res = await _client.dio.get('/customers/me/products');

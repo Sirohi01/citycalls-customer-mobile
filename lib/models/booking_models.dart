@@ -6,21 +6,26 @@ class CustomerProductSummary {
   final String id;
   final String brandLabel;
   final String productTypeLabel;
+  final String? productTypeId;
   final String? modelNumber;
 
-  CustomerProductSummary(
-      {required this.id,
-      required this.brandLabel,
-      required this.productTypeLabel,
-      this.modelNumber});
+  CustomerProductSummary({
+    required this.id,
+    required this.brandLabel,
+    required this.productTypeLabel,
+    this.productTypeId,
+    this.modelNumber,
+  });
 
   factory CustomerProductSummary.fromJson(Map<String, dynamic> json) {
     final brand = json['brandId'] as Map<String, dynamic>?;
-    final productType = json['productTypeId'] as Map<String, dynamic>?;
+    final type = json['productTypeId'];
+    final productType = type is Map<String, dynamic> ? type : null;
     return CustomerProductSummary(
       id: json['_id'] as String,
       brandLabel: brand?['label'] as String? ?? 'Unknown brand',
       productTypeLabel: productType?['label'] as String? ?? 'Unknown type',
+      productTypeId: type is String ? type : productType?['_id'] as String?,
       modelNumber: json['modelNumber'] as String?,
     );
   }
@@ -35,35 +40,36 @@ class AddressDraft {
   final String state;
   final String pinCode;
 
-  AddressDraft(
-      {this.label,
-      required this.line1,
-      this.line2,
-      this.landmark,
-      required this.city,
-      required this.state,
-      required this.pinCode});
+  AddressDraft({
+    this.label,
+    required this.line1,
+    this.line2,
+    this.landmark,
+    required this.city,
+    required this.state,
+    required this.pinCode,
+  });
 
   Map<String, dynamic> toAddressSnapshotJson() => {
-        'line1': line1,
-        if (line2 != null && line2!.isNotEmpty) 'line2': line2,
-        if (landmark != null && landmark!.isNotEmpty) 'landmark': landmark,
-        'city': city,
-        'state': state,
-        'pinCode': pinCode,
-        'country': 'India',
-      };
+    'line1': line1,
+    if (line2 != null && line2!.isNotEmpty) 'line2': line2,
+    if (landmark != null && landmark!.isNotEmpty) 'landmark': landmark,
+    'city': city,
+    'state': state,
+    'pinCode': pinCode,
+    'country': 'India',
+  };
 
   Map<String, dynamic> toAddAddressJson() => {
-        if (label != null && label!.isNotEmpty) 'label': label,
-        'line1': line1,
-        if (line2 != null && line2!.isNotEmpty) 'line2': line2,
-        if (landmark != null && landmark!.isNotEmpty) 'landmark': landmark,
-        'city': city,
-        'state': state,
-        'pinCode': pinCode,
-        'country': 'India',
-      };
+    if (label != null && label!.isNotEmpty) 'label': label,
+    'line1': line1,
+    if (line2 != null && line2!.isNotEmpty) 'line2': line2,
+    if (landmark != null && landmark!.isNotEmpty) 'landmark': landmark,
+    'city': city,
+    'state': state,
+    'pinCode': pinCode,
+    'country': 'India',
+  };
 }
 
 // Threaded forward through the booking wizard's screens (Product -> Address ->
@@ -81,13 +87,17 @@ class BookingDraft {
       (((pricingMode == 'ESTIMATE'
                       ? inspectionCharge
                       : unitPrice *
-                          (pricingMode == 'HOURLY' ? hours * helpers : 1)) +
+                            (pricingMode == 'HOURLY' ? hours * helpers : 1)) +
                   visitingCharge) *
               100)
           .roundToDouble() /
       100;
   final String serviceId;
   final String serviceName;
+  final List<String> applicableProductTypeIds;
+
+  bool acceptsProductType(String? typeId) =>
+      applicableProductTypeIds.contains(typeId);
   final String pinCode;
   final String? customerProductId;
   final AddressDraft? address;
@@ -118,6 +128,7 @@ class BookingDraft {
     this.helpers = 1,
     required this.serviceId,
     required this.serviceName,
+    this.applicableProductTypeIds = const [],
     required this.pinCode,
     this.hasProductStep = true,
     this.preferredAddressId,
@@ -151,6 +162,7 @@ class BookingDraft {
       helpers: helpers ?? this.helpers,
       serviceId: serviceId,
       serviceName: serviceName,
+      applicableProductTypeIds: applicableProductTypeIds,
       pinCode: pinCode,
       customerProductId: customerProductId ?? this.customerProductId,
       address: address ?? this.address,

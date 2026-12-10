@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/booking_models.dart';
 import '../../providers/booking_providers.dart';
@@ -27,7 +27,12 @@ class _ProductSelectScreenState extends ConsumerState<ProductSelectScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final products = ref.watch(customerProductsProvider);
+    final products = ref.watch(customerProductsProvider).whenData(
+      (items) => items.where((product) =>
+        widget.draft.acceptsProductType(product.productTypeId)).toList(),
+    );
+    final selected = products.valueOrNull?.any((p) => p.id == _selectedProductId) == true
+      ? _selectedProductId : null;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7F9),
@@ -64,7 +69,7 @@ class _ProductSelectScreenState extends ConsumerState<ProductSelectScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
+                      Expanded(child: Row(
                         children: [
                           InkWell(
                             onTap: () => Navigator.pop(context),
@@ -87,9 +92,10 @@ class _ProductSelectScreenState extends ConsumerState<ProductSelectScreen> {
                             ),
                           ),
                           const SizedBox(width: 16),
-                          const Text('Select Appliance', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black87)),
+                          const Flexible(child: Text('Select Appliance', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black87))),
                         ],
-                      ),
+                      )),
+                      const SizedBox(width: 8),
                       RichText(
                         text: const TextSpan(
                           children: [
@@ -168,6 +174,12 @@ class _ProductSelectScreenState extends ConsumerState<ProductSelectScreen> {
                               selected: _selectedProductId == p.id,
                               onTap: () => setState(() => _selectedProductId = p.id),
                             )),
+                        if (widget.draft.applicableProductTypeIds.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                            child: Text('No appliance types are configured for this service. You can continue with Skip.'),
+                          )
+                        else
                         _ProductTile(
                           title: 'Add a new appliance',
                           icon: Icons.add,
@@ -226,12 +238,12 @@ class _ProductSelectScreenState extends ConsumerState<ProductSelectScreen> {
                         const SizedBox(width: 16),
                         Expanded(
                           child: InkWell(
-                            onTap: _selectedProductId == null ? null : () => _proceed(_selectedProductId),
+                            onTap: selected == null ? null : () => _proceed(selected),
                             borderRadius: BorderRadius.circular(12),
                             child: Container(
                               height: 48,
                               decoration: BoxDecoration(
-                                color: _selectedProductId != null ? const Color(0xFF16A34A) : Colors.grey.shade400,
+                                color: selected != null ? const Color(0xFF16A34A) : Colors.grey.shade400,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               alignment: Alignment.center,
@@ -265,6 +277,7 @@ class _ProductSelectScreenState extends ConsumerState<ProductSelectScreen> {
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) => AddProductSheet(
+        allowedProductTypeIds: widget.draft.applicableProductTypeIds,
         onAdded: (newId) {
           Navigator.of(sheetContext).pop();
           ref.invalidate(customerProductsProvider);

@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../models/booking_models.dart';
 import '../../providers/booking_providers.dart';
 import '../../providers/customer_providers.dart';
 import '../../providers/service_request_providers.dart';
+import 'booking_review_editor.dart';
 import 'booking_success_screen.dart';
 
 // Per docs/rohit/05-customer-app-screen-list.md "Booking" — Booking Review & Confirm.
@@ -33,8 +35,10 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
       if (mounted && version == _quoteVersion) setState(() => _quote = quote);
     } catch (e) {
       if (mounted && version == _quoteVersion) {
-        setState(() => _error =
-            'Could not confirm the latest price. Go back and try again. $e');
+        setState(
+          () => _error =
+              'Could not confirm the latest price. Go back and try again. $e',
+        );
       }
     } finally {
       if (mounted && version == _quoteVersion) {
@@ -53,7 +57,15 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
   bool _submitting = false;
   String? _error;
 
+  Future<void> _edit(BookingReviewField field) async {
+    if (_submitting) return;
+    final updated = await editBookingDetails(context, _draft, field);
+    if (!mounted || updated == null) return;
+    setState(() => _draft = updated);
+  }
+
   Future<void> _confirm() async {
+    if (_submitting || _pricingLoading || _quote == null) return;
     setState(() {
       _submitting = true;
       _error = null;
@@ -62,14 +74,18 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
       final customerId = (await ref.read(myProfileProvider.future)).id;
       final result = await ref
           .read(bookingRepositoryProvider)
-          .createServiceRequest(_draft, customerId,
-              expectedTotal: (_quote!['total'] as num).toDouble());
+          .createServiceRequest(
+            _draft,
+            customerId,
+            expectedTotal: (_quote!['total'] as num).toDouble(),
+          );
       ref.invalidate(myServiceRequestsProvider);
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(
-            builder: (_) => BookingSuccessScreen(
-                requestNumber: result['number'] as String)),
+          builder: (_) =>
+              BookingSuccessScreen(requestNumber: result['number'] as String),
+        ),
         (route) => false,
       );
     } catch (e) {
@@ -117,7 +133,11 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                 // --- Custom Header ---
                 Padding(
                   padding: const EdgeInsets.only(
-                      top: 16, left: 20, right: 20, bottom: 8),
+                    top: 16,
+                    left: 20,
+                    right: 20,
+                    bottom: 8,
+                  ),
                   child: Row(
                     children: [
                       InkWell(
@@ -137,51 +157,58 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                               ),
                             ],
                           ),
-                          child: const Icon(Icons.arrow_back,
-                              color: Color(0xFF16A34A), size: 20),
+                          child: const Icon(
+                            Icons.arrow_back,
+                            color: Color(0xFF16A34A),
+                            size: 20,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 16),
-                      const Text('Review & Confirm',
+                      const Flexible(
+                        child: Text(
+                          'Review & Confirm',
                           style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black87)),
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
 
                 // --- Title and Progress ---
                 Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                      Wrap(
+                        spacing: 14,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          const Text('Review your booking',
-                              style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.black87)),
-                          RichText(
-                              text: TextSpan(children: [
-                            TextSpan(
-                                text: 'Step ${widget.draft.stepNumber(5)} ',
-                                style: TextStyle(
-                                    color: Color(0xFF16A34A),
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13)),
-                            TextSpan(
-                                text: 'of ${widget.draft.totalSteps}',
-                                style: TextStyle(
-                                    color: Color(0xFF16A34A),
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13)),
-                          ]))
+                          const Text(
+                            'Review your booking',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.black87,
+                            ),
+                          ),
+                          Text(
+                            'Step ${draft.stepNumber(5)} of ${draft.totalSteps}',
+                            style: const TextStyle(
+                              color: Color(0xFF16A34A),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 12),
@@ -192,8 +219,9 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                           value: 1.0,
                           minHeight: 5,
                           backgroundColor: Colors.grey.shade200,
-                          valueColor:
-                              const AlwaysStoppedAnimation(Color(0xFF16A34A)),
+                          valueColor: const AlwaysStoppedAnimation(
+                            Color(0xFF16A34A),
+                          ),
                         ),
                       ),
                     ],
@@ -210,116 +238,136 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                         Expanded(
                           child: ListView(
                             children: [
-                              _section(context, Icons.build_outlined, 'Service',
-                                  draft.serviceName),
+                              _section(
+                                context,
+                                Icons.build_outlined,
+                                'Service',
+                                draft.serviceName,
+                              ),
                               if (draft.pricingMode == 'HOURLY') ...[
-                                ListTile(
-                                    title: const Text('Booked hours'),
-                                    trailing: DropdownButton<int>(
-                                        value: draft.hours,
-                                        items: List.generate(
-                                            16,
-                                            (i) => DropdownMenuItem(
-                                                value: i + 1,
-                                                child: Text('${i + 1} hr'))),
-                                        onChanged: _submitting
-                                            ? null
-                                            : (v) {
-                                                setState(() => _draft =
-                                                    draft.copyWith(hours: v));
-                                                _loadQuote();
-                                              })),
-                                ListTile(
-                                    title: const Text('Helpers'),
-                                    trailing: DropdownButton<int>(
-                                        value: draft.helpers,
-                                        items: List.generate(
-                                            4,
-                                            (i) => DropdownMenuItem(
-                                                value: i + 1,
-                                                child: Text('${i + 1}'))),
-                                        onChanged: _submitting
-                                            ? null
-                                            : (v) {
-                                                setState(() => _draft =
-                                                    draft.copyWith(helpers: v));
-                                                _loadQuote();
-                                              })),
-                                _section(context, Icons.schedule, 'Hourly plan',
-                                    '₹${((_quote?["unitPrice"] as num?)?.toDouble() ?? draft.unitPrice).toStringAsFixed(2)} × ${draft.hours} hours × ${draft.helpers} helpers'),
+                                _section(
+                                  context,
+                                  Icons.schedule,
+                                  'Hourly plan',
+                                  '₹${((_quote?["unitPrice"] as num?)?.toDouble() ?? draft.unitPrice).toStringAsFixed(2)} × ${draft.hours} hours × ${draft.helpers} helpers',
+                                ),
                               ],
                               if (draft.visitingCharge > 0)
-                                _section(context, Icons.home, 'Visiting charge',
-                                    '₹${draft.visitingCharge.toStringAsFixed(2)}'),
+                                _section(
+                                  context,
+                                  Icons.home,
+                                  'Visiting charge',
+                                  '₹${draft.visitingCharge.toStringAsFixed(2)}',
+                                ),
                               if (_quote?['taxBreakup'] is Map)
                                 _section(
-                                    context,
-                                    Icons.receipt_outlined,
-                                    'GST included in total',
-                                    '₹${((_quote!['taxBreakup'] as Map).values.whereType<num>().fold<double>(0, (sum, value) => sum + value.toDouble())).toStringAsFixed(2)}'),
-                              _section(
                                   context,
-                                  Icons.currency_rupee,
-                                  draft.pricingMode == 'ESTIMATE'
-                                      ? 'Visit / inspection amount'
-                                      : 'Agreed booking total',
-                                  _pricingLoading
-                                      ? 'Calculating…'
-                                      : _quote == null
-                                          ? 'Price unavailable'
-                                          : '₹${(_quote!['total'] as num).toStringAsFixed(2)}'),
+                                  Icons.receipt_outlined,
+                                  'GST included in total',
+                                  '₹${((_quote!['taxBreakup'] as Map).values.whereType<num>().fold<double>(0, (sum, value) => sum + value.toDouble())).toStringAsFixed(2)}',
+                                ),
+                              _section(
+                                context,
+                                Icons.currency_rupee,
+                                draft.pricingMode == 'ESTIMATE'
+                                    ? 'Visit / inspection amount'
+                                    : 'Agreed booking total',
+                                _pricingLoading
+                                    ? 'Calculating…'
+                                    : _quote == null
+                                    ? 'Price unavailable'
+                                    : '₹${(_quote!['total'] as num).toStringAsFixed(2)}',
+                              ),
                               if (draft.pricingMode == 'ESTIMATE')
                                 const Padding(
-                                    padding: EdgeInsets.all(12),
-                                    child: Text(
-                                        'Repair charges will be shared after inspection and need your approval.')),
+                                  padding: EdgeInsets.all(12),
+                                  child: Text(
+                                    'Repair charges will be shared after inspection and need your approval.',
+                                  ),
+                                ),
                               if (draft.pricingMode == 'HOURLY')
                                 const Padding(
-                                    padding: EdgeInsets.all(12),
-                                    child: Text(
-                                        'This price covers the booked hours and helpers. Extra work needs a separate approved estimate.')),
+                                  padding: EdgeInsets.all(12),
+                                  child: Text(
+                                    'This price covers the booked hours and helpers. Extra work needs a separate approved estimate.',
+                                  ),
+                                ),
 
                               _section(
                                 context,
                                 Icons.location_on,
                                 'Address',
                                 [
-                                  address.label,
-                                  address.line1,
-                                  address.line2,
-                                  address.landmark,
-                                  address.city,
-                                  address.state,
-                                  address.pinCode
-                                ]
-                                    .where((s) => s != null && s.isNotEmpty)
+                                      address.label,
+                                      address.line1,
+                                      address.line2,
+                                      address.landmark,
+                                      address.city,
+                                      address.state,
+                                      address.pinCode,
+                                    ]
+                                    .where(
+                                      (value) =>
+                                          value != null && value.isNotEmpty,
+                                    )
                                     .join(', '),
+                                onEdit: _submitting
+                                    ? null
+                                    : () => _edit(BookingReviewField.address),
                               ),
-                              if (draft.symptoms.isNotEmpty)
-                                _section(
-                                    context,
-                                    Icons.report_gmailerrorred_outlined,
-                                    'Symptoms',
-                                    draft.symptoms.join(', ')),
-                              if (draft.notes != null &&
-                                  draft.notes!.isNotEmpty)
-                                _section(context, Icons.notes_outlined, 'Notes',
-                                    draft.notes!),
-                              if (draft.imageUrls.isNotEmpty)
-                                _section(
-                                    context,
-                                    Icons.photo_library_outlined,
-                                    'Photos attached',
-                                    '${draft.imageUrls.length} photo(s)'),
                               _section(
-                                  context,
-                                  Icons.calendar_today_outlined,
-                                  'Preferred date',
-                                  draft.scheduledDate == null
-                                      ? '—'
-                                      : '${draft.scheduledDate!.day}/${draft.scheduledDate!.month}/${draft.scheduledDate!.year}'),
-                              _section(context, Icons.schedule,
-                                  'Preferred time', draft.scheduledSlot ?? '—'),
+                                context,
+                                Icons.report_gmailerrorred_outlined,
+                                'Symptoms',
+                                draft.symptoms.isEmpty
+                                    ? 'None selected'
+                                    : draft.symptoms.join(', '),
+                                onEdit: _submitting
+                                    ? null
+                                    : () => _edit(BookingReviewField.symptoms),
+                              ),
+                              _section(
+                                context,
+                                Icons.notes_outlined,
+                                'Notes',
+                                draft.notes?.isNotEmpty == true
+                                    ? draft.notes!
+                                    : 'No notes',
+                                onEdit: _submitting
+                                    ? null
+                                    : () => _edit(BookingReviewField.notes),
+                              ),
+                              _section(
+                                context,
+                                Icons.photo_library_outlined,
+                                'Photos attached',
+                                '${draft.imageUrls.length} photo(s)',
+                                onEdit: _submitting
+                                    ? null
+                                    : () => _edit(BookingReviewField.photos),
+                              ),
+                              _section(
+                                context,
+                                Icons.calendar_today_outlined,
+                                'Preferred date',
+                                draft.scheduledDate == null
+                                    ? '—'
+                                    : MaterialLocalizations.of(
+                                        context,
+                                      ).formatCompactDate(draft.scheduledDate!),
+                                onEdit: _submitting
+                                    ? null
+                                    : () => _edit(BookingReviewField.date),
+                              ),
+                              _section(
+                                context,
+                                Icons.schedule,
+                                'Preferred time',
+                                draft.scheduledSlot ?? '—',
+                                onEdit: _submitting
+                                    ? null
+                                    : () => _edit(BookingReviewField.time),
+                              ),
 
                               const SizedBox(height: 12),
                               // Almost there banner
@@ -339,9 +387,10 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                                         shape: BoxShape.circle,
                                       ),
                                       child: const Icon(
-                                          Icons.check_circle_outline,
-                                          color: Colors.white,
-                                          size: 28),
+                                        Icons.check_circle_outline,
+                                        color: Colors.white,
+                                        size: 28,
+                                      ),
                                     ),
                                     const SizedBox(width: 16),
                                     const Expanded(
@@ -349,18 +398,23 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          Text('Almost there!',
-                                              style: TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 16,
-                                                  color: Colors.black87)),
+                                          Text(
+                                            'Almost there!',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 16,
+                                              color: Colors.black87,
+                                            ),
+                                          ),
                                           SizedBox(height: 4),
                                           Text(
-                                              'Please review all the details carefully before confirming your booking.',
-                                              style: TextStyle(
-                                                  color: Colors.black54,
-                                                  fontSize: 13,
-                                                  height: 1.3)),
+                                            'Please review all the details carefully before confirming your booking.',
+                                            style: TextStyle(
+                                              color: Colors.black54,
+                                              fontSize: 13,
+                                              height: 1.3,
+                                            ),
+                                          ),
                                         ],
                                       ),
                                     ),
@@ -372,9 +426,12 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                         ),
                         if (_error != null)
                           Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: Text(_error!,
-                                  style: const TextStyle(color: Colors.red))),
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              _error!,
+                              style: const TextStyle(color: Colors.red),
+                            ),
+                          ),
 
                         // Confirm Button
                         Container(
@@ -385,26 +442,33 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                               backgroundColor: const Color(0xFF16A34A),
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12)),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                             ),
                             onPressed:
                                 _submitting || _pricingLoading || _quote == null
-                                    ? null
-                                    : _confirm,
+                                ? null
+                                : _confirm,
                             icon: _submitting
                                 ? const SizedBox(
                                     height: 16,
                                     width: 16,
                                     child: CircularProgressIndicator(
-                                        strokeWidth: 2, color: Colors.white))
-                                : const Icon(Icons.check_circle_outline,
-                                    size: 20),
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.check_circle_outline,
+                                    size: 20,
+                                  ),
                             label: Text(
-                                _submitting
-                                    ? 'Submitting...'
-                                    : 'Confirm Booking',
-                                style: const TextStyle(
-                                    fontSize: 16, fontWeight: FontWeight.bold)),
+                              _submitting ? 'Submitting...' : 'Confirm Booking',
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -420,7 +484,12 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
   }
 
   Widget _section(
-      BuildContext context, IconData icon, String label, String value) {
+    BuildContext context,
+    IconData icon,
+    String label,
+    String value, {
+    VoidCallback? onEdit,
+  }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
@@ -432,7 +501,7 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
             color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 6,
             offset: const Offset(0, 2),
-          )
+          ),
         ],
       ),
       child: Row(
@@ -451,21 +520,36 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label,
-                    style: const TextStyle(
-                        color: Color(0xFF64748B),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500)),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: Color(0xFF64748B),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(value,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                        color: Colors.black87)),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                    color: Colors.black87,
+                  ),
+                ),
               ],
             ),
           ),
-          const Icon(Icons.chevron_right, color: Color(0xFF94A3B8), size: 18),
+          if (onEdit != null)
+            IconButton(
+              tooltip: 'Edit $label',
+              onPressed: onEdit,
+              icon: const Icon(
+                Icons.edit_outlined,
+                color: Color(0xFF16A34A),
+                size: 19,
+              ),
+            ),
         ],
       ),
     );

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Soft radial-gradient circle used behind dark headers (auth screens, splash,
 // Home dashboard) for the brand's glow-blob motif. Shared here once it was

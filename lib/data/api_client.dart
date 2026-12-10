@@ -200,9 +200,8 @@ class SecondaryApiClient implements ApiTarget {
   final Dio dio;
   final ApiClient _session;
 
-  SecondaryApiClient({required String baseUrl, required ApiClient session})
-      : _session = session,
-        dio = Dio(BaseOptions(
+  SecondaryApiClient({required String baseUrl, required this._session})
+      : dio = Dio(BaseOptions(
           baseUrl: baseUrl,
           headers: {'Content-Type': 'application/json'},
           connectTimeout: const Duration(seconds: 30),

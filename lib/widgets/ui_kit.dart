@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Small shared building blocks for the redesigned screens, so cards,
 // section labels, empty states and dates look the same everywhere.

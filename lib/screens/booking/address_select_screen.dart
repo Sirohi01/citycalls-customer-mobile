@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
@@ -352,21 +352,23 @@ class _AddressSelectScreenState extends ConsumerState<AddressSelectScreen> {
     );
   }
 
-  void _showAddAddressSheet(BuildContext context, String customerId) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => _AddAddressSheet(
-        onSaved: (address) {
-          Navigator.of(sheetContext).pop();
-          ref.invalidate(myProfileProvider);
-          _proceed(address);
-        },
-        customerId: customerId,
-      ),
-    );
+  Future<void> _showAddAddressSheet(BuildContext context, String customerId) async {
+    final address = await showAddBookingAddress(context, customerId);
+    if (mounted && address != null) _proceed(address);
   }
 }
+
+Future<AddressDraft?> showAddBookingAddress(BuildContext context, String customerId) =>
+    showModalBottomSheet<AddressDraft>(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
+      builder: (context) => _AddAddressSheet(
+        customerId: customerId,
+        onSaved: (address) => Navigator.of(context).pop(address),
+      ),
+    );
 
 class _AddAddressSheet extends ConsumerStatefulWidget {
   final String customerId;
@@ -530,7 +532,7 @@ class _AddAddressSheetState extends ConsumerState<_AddAddressSheet> {
   }
 
   Future<void> _save() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (_saving || !(_formKey.currentState?.validate() ?? false)) return;
     setState(() {
       _saving = true;
       _error = null;
@@ -546,9 +548,11 @@ class _AddAddressSheetState extends ConsumerState<_AddAddressSheet> {
     );
     try {
       await ref.read(bookingRepositoryProvider).addAddress(widget.customerId, address);
+      if (!mounted) return;
+      ref.invalidate(myProfileProvider);
       widget.onSaved(address);
     } catch (e) {
-      setState(() => _error = 'Failed to save: $e');
+      if (mounted) setState(() => _error = 'Failed to save: $e');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -556,7 +560,9 @@ class _AddAddressSheetState extends ConsumerState<_AddAddressSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return PopScope(
+      canPop: !_saving,
+      child: Padding(
       padding: EdgeInsets.only(left: 20, right: 20, top: 4, bottom: MediaQuery.of(context).viewInsets.bottom + 20),
       child: SingleChildScrollView(
         child: Form(
@@ -565,7 +571,16 @@ class _AddAddressSheetState extends ConsumerState<_AddAddressSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Add New Address', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Row(
+                children: [
+                  const Expanded(child: Text('Add New Address', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+                  IconButton(
+                    tooltip: 'Cancel new address',
+                    onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
               const SizedBox(height: 4),
               const Text(
                 'Save this service location and continue booking.',
@@ -664,6 +679,7 @@ class _AddAddressSheetState extends ConsumerState<_AddAddressSheet> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/catalog_providers.dart';
+import '../providers/booking_providers.dart';
 import '../providers/customer_providers.dart';
 import '../providers/favourites_providers.dart';
 import '../providers/location_providers.dart';
@@ -627,6 +628,17 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
     } catch (_) {}
     if (!mounted) return;
 
+    var allowedTypes = s.applicableProductTypeIds;
+    if (needsAppliance && allowedTypes.isEmpty) {
+      try {
+        final masters = await ref.read(productTypesProvider.future);
+        allowedTypes = legacyApplianceTypeIds(s.name, masters);
+      } catch (_) {
+        // Keep the appliance step usable via Skip if the catalog is offline.
+      }
+      if (!mounted) return;
+    }
+
     final draft = BookingDraft(
       pricingMode: s.pricing.mode,
       unitPrice: s.pricing.mode == 'HOURLY'
@@ -636,6 +648,7 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
       inspectionCharge: s.pricing.inspectionCharge,
       serviceId: widget.serviceId,
       serviceName: s.name,
+      applicableProductTypeIds: allowedTypes,
       pinCode: _pinCodeController.text.trim(),
       hasProductStep: needsAppliance,
       preferredAddressId:

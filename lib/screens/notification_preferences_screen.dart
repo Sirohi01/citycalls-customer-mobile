@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auth_providers.dart';
 import '../providers/customer_providers.dart';
@@ -109,7 +109,7 @@ class _ConsentTileState extends ConsumerState<_ConsentTile> {
           if (_saving)
             const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
           else
-            Switch(value: widget.granted, onChanged: _toggle, activeColor: primary),
+            Switch(value: widget.granted, onChanged: _toggle, activeThumbColor: primary),
         ],
       ),
     );

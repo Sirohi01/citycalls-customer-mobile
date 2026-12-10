@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../app_navigator.dart';
 import '../screens/my_complaints_screen.dart';
 import '../screens/notifications_screen.dart';

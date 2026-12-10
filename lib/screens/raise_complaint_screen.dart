@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/complaint_providers.dart';
 import '../providers/service_request_providers.dart';
@@ -87,7 +87,7 @@ class _RaiseComplaintScreenState extends ConsumerState<RaiseComplaintScreen> {
             const SizedBox(height: 8),
             requests.when(
               data: (items) => DropdownButtonFormField<String?>(
-                value: _serviceRequestId,
+                initialValue: _serviceRequestId,
                 decoration: const InputDecoration(hintText: 'None'),
                 items: [
                   const DropdownMenuItem<String?>(value: null, child: Text('None')),

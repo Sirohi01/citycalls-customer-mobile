@@ -1,12 +1,15 @@
 class ServiceCategory {
   final String id;
   final String label;
+  final String? key;
 
-  ServiceCategory({required this.id, required this.label});
+  ServiceCategory({required this.id, required this.label, this.key});
 
   factory ServiceCategory.fromJson(Map<String, dynamic> json) {
     return ServiceCategory(
-        id: json['_id'] as String, label: json['label'] as String);
+      id: json['_id'] as String,
+      label: json['label'] as String,
+    );
   }
 }
 
@@ -17,17 +20,19 @@ class ServicePricing {
   final double visitingCharge;
   final double inspectionCharge;
 
-  ServicePricing(
-      {this.mode = 'FIXED',
-      this.hourlyRate = 0,
-      required this.basePrice,
-      required this.visitingCharge,
-      required this.inspectionCharge});
+  ServicePricing({
+    this.mode = 'FIXED',
+    this.hourlyRate = 0,
+    required this.basePrice,
+    required this.visitingCharge,
+    required this.inspectionCharge,
+  });
 
   factory ServicePricing.fromJson(Map<String, dynamic> json) {
     return ServicePricing(
       mode: json['mode'] as String? ?? 'FIXED',
-      hourlyRate: (json['hourlyRate'] as num?)?.toDouble() ??
+      hourlyRate:
+          (json['hourlyRate'] as num?)?.toDouble() ??
           (json['basePrice'] as num?)?.toDouble() ??
           0,
       basePrice: (json['basePrice'] as num?)?.toDouble() ?? 0,
@@ -42,6 +47,7 @@ class Service {
   final String name;
   final String? description;
   final String categoryId;
+  final List<String> applicableProductTypeIds;
   final ServicePricing pricing;
   final int expectedDurationMinutes;
   final int warrantyPeriodDays;
@@ -51,6 +57,7 @@ class Service {
     required this.name,
     this.description,
     required this.categoryId,
+    this.applicableProductTypeIds = const [],
     required this.pricing,
     required this.expectedDurationMinutes,
     required this.warrantyPeriodDays,
@@ -62,8 +69,14 @@ class Service {
       name: json['name'] as String,
       description: json['description'] as String?,
       categoryId: json['categoryId'] as String,
+      applicableProductTypeIds:
+          (json['applicableProductTypeIds'] as List? ?? const [])
+              .map((value) => value is Map ? value['_id'] : value)
+              .whereType<String>()
+              .toList(),
       pricing: ServicePricing.fromJson(
-          json['pricing'] as Map<String, dynamic>? ?? {}),
+        json['pricing'] as Map<String, dynamic>? ?? {},
+      ),
       expectedDurationMinutes:
           (json['expectedDurationMinutes'] as num?)?.toInt() ?? 60,
       warrantyPeriodDays: (json['warrantyPeriodDays'] as num?)?.toInt() ?? 0,
@@ -80,9 +93,10 @@ class CoverageResult {
 
   factory CoverageResult.fromJson(Map<String, dynamic> json) {
     return CoverageResult(
-        serviceable: json['serviceable'] as bool,
-        reason: json['reason'] as String?,
-        branchId: json['branchId'] as String?);
+      serviceable: json['serviceable'] as bool,
+      reason: json['reason'] as String?,
+      branchId: json['branchId'] as String?,
+    );
   }
 }
 
@@ -164,4 +178,45 @@ class SupportContact {
     }
     return callNumber;
   }
+}
+
+/// Older catalog entries may have no product type links. Resolve only known
+/// appliance families from the master catalog, leaving unknown services empty.
+List<String> legacyApplianceTypeIds(
+  String serviceName,
+  List<ServiceCategory> masters,
+) {
+  const families = <List<String>>[
+    ['ac', 'air conditioner', 'air conditioning'],
+    ['washing machine', 'washer'],
+    ['refrigerator', 'fridge'],
+    ['ro', 'water purifier'],
+    ['geyser', 'water heater'],
+    ['chimney'],
+    ['microwave'],
+    ['dishwasher'],
+    ['led tv', 'tv', 'television'],
+    ['inverter'],
+    ['air cooler'],
+  ];
+  String normalize(String value) =>
+      value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+  final name = normalize(serviceName);
+  final family = families
+      .where(
+        (aliases) =>
+            aliases.any((alias) => name == alias || name.startsWith('$alias ')),
+      )
+      .firstOrNull;
+  if (family == null) return const [];
+  return masters
+      .where((master) {
+        final label = ' ${normalize(master.label)} ';
+        final key = ' ${normalize(master.key ?? '')} ';
+        return family.any(
+          (alias) => label.contains(' $alias ') || key.contains(' $alias '),
+        );
+      })
+      .map((master) => master.id)
+      .toList();
 }
