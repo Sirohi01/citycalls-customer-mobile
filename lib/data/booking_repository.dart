@@ -1,5 +1,7 @@
 import 'dart:io';
+
 import 'package:dio/dio.dart';
+
 import 'api_client.dart';
 import '../models/booking_models.dart';
 import '../models/catalog_models.dart';
@@ -24,23 +26,30 @@ class BookingRepository {
 
   // Returns the new appliance's id so the booking flow can select it straight
   // away; null if the response doesn't carry one.
-  Future<String?> addProduct(String customerId,
-      {required String brandId,
-      required String productTypeId,
-      String? modelNumber}) async {
-    final res = await _client.dio.post('/customers/me/products', data: {
-      'brandId': brandId,
-      'productTypeId': productTypeId,
-      if (modelNumber != null && modelNumber.isNotEmpty)
-        'modelNumber': modelNumber,
-    });
+  Future<String?> addProduct(
+    String customerId, {
+    required String brandId,
+    required String productTypeId,
+    String? modelNumber,
+  }) async {
+    final res = await _client.dio.post(
+      '/customers/me/products',
+      data: {
+        'brandId': brandId,
+        'productTypeId': productTypeId,
+        if (modelNumber != null && modelNumber.isNotEmpty)
+          'modelNumber': modelNumber,
+      },
+    );
     final data = res.data is Map ? (res.data as Map)['data'] : null;
     return data is Map ? data['_id'] as String? : null;
   }
 
   Future<List<ServiceCategory>> listMasters(String masterType) async {
-    final res = await _client.dio.get('/masters/$masterType',
-        queryParameters: {'active': true, 'limit': 100});
+    final res = await _client.dio.get(
+      '/masters/$masterType',
+      queryParameters: {'active': true, 'limit': 100},
+    );
     return (res.data['data'] as List)
         .map((m) => ServiceCategory.fromJson(m as Map<String, dynamic>))
         .toList();
@@ -50,8 +59,9 @@ class BookingRepository {
   // not the full global SYMPTOM master list, which mixes in every other
   // appliance's issues too.
   Future<List<ServiceCategory>> listServiceSymptoms(String serviceId) async {
-    final res =
-        await _catalogClient.dio.get('/services/$serviceId/diagnostics');
+    final res = await _catalogClient.dio.get(
+      '/services/$serviceId/diagnostics',
+    );
     final symptoms = res.data['data']['symptoms'] as List;
     return symptoms
         .map((m) => ServiceCategory.fromJson(m as Map<String, dynamic>))
@@ -59,8 +69,10 @@ class BookingRepository {
   }
 
   Future<void> addAddress(String customerId, AddressDraft address) async {
-    await _client.dio
-        .post('/customers/me/addresses', data: address.toAddAddressJson());
+    await _client.dio.post(
+      '/customers/me/addresses',
+      data: address.toAddAddressJson(),
+    );
   }
 
   // Uploaded against entityType 'CUSTOMER' since the ServiceRequest doesn't
@@ -68,11 +80,14 @@ class BookingRepository {
   // gets submitted as part of createServiceRequestSchema's `images: string[]`,
   // this isn't a permanent association to the customer entity.
   Future<String> uploadIssueImage(String customerId, File file) async {
-    final signedRes = await _client.dio.post('/files/signed-upload', data: {
-      'category': 'ISSUE_IMAGE',
-      'entityType': 'CUSTOMER',
-      'entityId': customerId,
-    });
+    final signedRes = await _client.dio.post(
+      '/files/signed-upload',
+      data: {
+        'category': 'ISSUE_IMAGE',
+        'entityType': 'CUSTOMER',
+        'entityId': customerId,
+      },
+    );
     final signed = signedRes.data['data'] as Map<String, dynamic>;
 
     if (signed['mode'] == 'CLOUDINARY') {
@@ -86,17 +101,21 @@ class BookingRepository {
       // Deliberately a bare Dio(), not _client.dio — Cloudinary must not
       // receive our API's Authorization/Bearer header.
       final cloudinaryRes = await Dio().post(
-          'https://api.cloudinary.com/v1_1/${signed['cloudName']}/auto/upload',
-          data: form);
-      final confirmRes = await _client.dio.post('/files/confirm', data: {
-        'category': 'ISSUE_IMAGE',
-        'entityType': 'CUSTOMER',
-        'entityId': customerId,
-        'publicId': cloudinaryRes.data['public_id'],
-        'url': cloudinaryRes.data['secure_url'],
-        'mimeType': 'image/jpeg',
-        'sizeBytes': await file.length(),
-      });
+        'https://api.cloudinary.com/v1_1/${signed['cloudName']}/auto/upload',
+        data: form,
+      );
+      final confirmRes = await _client.dio.post(
+        '/files/confirm',
+        data: {
+          'category': 'ISSUE_IMAGE',
+          'entityType': 'CUSTOMER',
+          'entityId': customerId,
+          'publicId': cloudinaryRes.data['public_id'],
+          'url': cloudinaryRes.data['secure_url'],
+          'mimeType': 'image/jpeg',
+          'sizeBytes': await file.length(),
+        },
+      );
       return confirmRes.data['data']['url'] as String;
     }
 
@@ -111,46 +130,66 @@ class BookingRepository {
   }
 
   Future<AppointmentSlotsResult> getAppointmentSlots(
-      String branchId, DateTime date) async {
-    final res = await _client.dio.get('/appointment-slots', queryParameters: {
-      'branchId': branchId,
-      // Date-only on the wire — the backend buckets by calendar day, sending
-      // a full local timestamp risks the UTC-converted date landing on the
-      // wrong side of midnight for the branch's day boundary.
-      'date':
-          '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
-    });
+    String branchId,
+    DateTime date,
+  ) async {
+    final res = await _client.dio.get(
+      '/appointment-slots',
+      queryParameters: {
+        'branchId': branchId,
+        // Date-only on the wire — the backend buckets by calendar day, sending
+        // a full local timestamp risks the UTC-converted date landing on the
+        // wrong side of midnight for the branch's day boundary.
+        'date':
+            '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+      },
+    );
     return AppointmentSlotsResult.fromJson(
-        res.data['data'] as Map<String, dynamic>);
+      res.data['data'] as Map<String, dynamic>,
+    );
   }
 
   Future<Map<String, dynamic>> quote(BookingDraft draft) async {
-    final res = await _catalogClient.dio.post(
-        '/services/${draft.serviceId}/quote',
-        data: {'hours': draft.hours, 'helpers': draft.helpers});
+    final res = await _client.dio.post(
+      '/service-requests/quote',
+      data: {
+        'serviceId': draft.serviceId,
+        'addressSnapshot': draft.address!.toAddressSnapshotJson(),
+        'hours': draft.hours,
+        'helpers': draft.helpers,
+      },
+    );
     return Map<String, dynamic>.from(res.data['data'] as Map);
   }
 
   Future<Map<String, dynamic>> createServiceRequest(
-      BookingDraft draft, String customerId,
-      {double? expectedTotal}) async {
-    final res = await _client.dio.post('/service-requests', data: {
-      'hours': draft.hours,
-      'helpers': draft.helpers,
-      'expectedTotal': expectedTotal ?? draft.total,
-      'customerId': customerId,
-      if (draft.customerProductId != null)
-        'customerProductId': draft.customerProductId,
-      'addressSnapshot': draft.address!.toAddressSnapshotJson(),
-      'serviceId': draft.serviceId,
-      'symptoms': draft.symptoms,
-      if (draft.notes != null && draft.notes!.isNotEmpty) 'notes': draft.notes,
-      'images': draft.imageUrls,
-      'source': 'CUSTOMER_APP',
-      if (draft.scheduledDate != null)
-        'scheduledDate': '${draft.scheduledDate!.toIso8601String()}+05:30',
-      if (draft.scheduledSlot != null) 'scheduledSlot': draft.scheduledSlot,
-    });
+    BookingDraft draft,
+    String customerId, {
+    double? expectedTotal,
+    String? bookingAttemptId,
+  }) async {
+    final res = await _client.dio.post(
+      '/service-requests',
+      data: {
+        if (bookingAttemptId != null) 'bookingAttemptId': bookingAttemptId,
+        'hours': draft.hours,
+        'helpers': draft.helpers,
+        'expectedTotal': expectedTotal ?? draft.total,
+        'customerId': customerId,
+        if (draft.customerProductId != null)
+          'customerProductId': draft.customerProductId,
+        'addressSnapshot': draft.address!.toAddressSnapshotJson(),
+        'serviceId': draft.serviceId,
+        'symptoms': draft.symptoms,
+        if (draft.notes != null && draft.notes!.isNotEmpty)
+          'notes': draft.notes,
+        'images': draft.imageUrls,
+        'source': 'CUSTOMER_APP',
+        if (draft.scheduledDate != null)
+          'scheduledDate': '${draft.scheduledDate!.toIso8601String()}+05:30',
+        if (draft.scheduledSlot != null) 'scheduledSlot': draft.scheduledSlot,
+      },
+    );
     return res.data['data'] as Map<String, dynamic>;
   }
 }

@@ -72,6 +72,14 @@ class SocketService {
     socket.on('technician.location-updated', handler);
   }
 
+  Future<void> onGateAccessChanged(void Function(dynamic) handler) async {
+    final socket = await _ensureConnected();
+    socket.on('service-request.gate-access-changed', handler);
+  }
+
+  void offGateAccessChanged(void Function(dynamic) handler) =>
+      _socket?.off('service-request.gate-access-changed', handler);
+
   void offStatusChanged(void Function(dynamic) handler) => _socket?.off('service-request.status-changed', handler);
   void offAssigned(void Function(dynamic) handler) => _socket?.off('service-request.assigned', handler);
   void offLocationUpdated(void Function(dynamic) handler) => _socket?.off('technician.location-updated', handler);

@@ -21,14 +21,22 @@ final serviceRequestRealtimeProvider = StreamProvider.family<ServiceRequestRealt
   void onAssigned(dynamic data) => controller.add(ServiceRequestRealtimeEvent.assigned(Map<String, dynamic>.from(data as Map)));
   void onLocation(dynamic data) => controller.add(ServiceRequestRealtimeEvent.locationUpdated(Map<String, dynamic>.from(data as Map)));
 
+  void onGateAccess(dynamic data) {
+    if (data is Map && data['serviceRequestId'] == requestId) {
+      controller.add(ServiceRequestRealtimeEvent.gateAccessChanged());
+    }
+  }
+
   socket.joinServiceRequest(requestId);
   socket.onStatusChanged(onStatus);
   socket.onAssigned(onAssigned);
+  socket.onGateAccessChanged(onGateAccess);
   socket.onLocationUpdated(onLocation);
 
   ref.onDispose(() {
     socket.offStatusChanged(onStatus);
     socket.offAssigned(onAssigned);
+    socket.offGateAccessChanged(onGateAccess);
     socket.offLocationUpdated(onLocation);
     socket.leaveServiceRequest(requestId);
     controller.close();

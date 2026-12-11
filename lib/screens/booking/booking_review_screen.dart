@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -35,9 +38,11 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
       if (mounted && version == _quoteVersion) setState(() => _quote = quote);
     } catch (e) {
       if (mounted && version == _quoteVersion) {
+        final body = e is DioException ? e.response?.data : null;
         setState(
-          () => _error =
-              'Could not confirm the latest price. Go back and try again. $e',
+          () => _error = body is Map && body['message'] is String
+              ? body['message'] as String
+              : 'Could not load the current price. Try refreshing the price.',
         );
       }
     } finally {
@@ -55,17 +60,45 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
   }
 
   bool _submitting = false;
+  bool _slotNeedsReview = false;
+  bool _retryConfirmation = false;
+  String? _attemptId;
+
+  String _newAttemptId() {
+    final random = Random.secure();
+    final bytes = List.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
+
   String? _error;
 
   Future<void> _edit(BookingReviewField field) async {
-    if (_submitting) return;
+    if (_submitting || _retryConfirmation) return;
     final updated = await editBookingDetails(context, _draft, field);
     if (!mounted || updated == null) return;
-    setState(() => _draft = updated);
+    final addressChanged = updated.address != _draft.address;
+    setState(() {
+      _draft = updated;
+      _error = null;
+      if (addressChanged ||
+          field == BookingReviewField.date ||
+          field == BookingReviewField.time) {
+        _slotNeedsReview = false;
+      }
+    });
+    if (addressChanged) await _loadQuote();
   }
 
   Future<void> _confirm() async {
-    if (_submitting || _pricingLoading || _quote == null) return;
+    if (_submitting || _pricingLoading || _quote == null || _slotNeedsReview) {
+      return;
+    }
     setState(() {
       _submitting = true;
       _error = null;
@@ -78,6 +111,7 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
             _draft,
             customerId,
             expectedTotal: (_quote!['total'] as num).toDouble(),
+            bookingAttemptId: _attemptId ??= _newAttemptId(),
           );
       ref.invalidate(myServiceRequestsProvider);
       if (!mounted) return;
@@ -88,9 +122,62 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
         ),
         (route) => false,
       );
-    } catch (e) {
+    } on DioException catch (error) {
       if (!mounted) return;
-      setState(() => _error = 'Failed to submit your request: $e');
+      final body = error.response?.data;
+      final details = body is Map ? body['errors'] : null;
+      final code = details is List && details.isNotEmpty && details.first is Map
+          ? (details.first as Map)['code']
+          : null;
+      setState(
+        () => _retryConfirmation =
+            error.response == null || (error.response?.statusCode ?? 0) >= 500,
+      );
+      if (code == 'PRICE_CHANGED') {
+        await _loadQuote();
+        if (mounted && _quote != null) {
+          setState(
+            () => _error =
+                'The price changed. Review the new total and confirm again.',
+          );
+        }
+      } else if (const {
+        'SLOT_FULL',
+        'SLOT_PAST',
+        'SLOT_OUTSIDE_HOURS',
+        'SLOT_DAY_CLOSED',
+        'INVALID_SLOT',
+        'PAST_DATE',
+      }.contains(code)) {
+        setState(() {
+          _submitting = false;
+          _slotNeedsReview = true;
+        });
+        await _edit(
+          code == 'PAST_DATE' || code == 'SLOT_DAY_CLOSED'
+              ? BookingReviewField.date
+              : BookingReviewField.time,
+        );
+        if (mounted && _slotNeedsReview) {
+          setState(
+            () => _error = 'Choose an available appointment time to continue.',
+          );
+        }
+      } else {
+        setState(
+          () => _error = body is Map && body['message'] is String
+              ? body['message'] as String
+              : 'Booking confirmation is pending. Retry to check the same booking.',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _retryConfirmation = _attemptId != null;
+          _error =
+              'Booking could not be confirmed. Try again from this screen.';
+        });
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -311,7 +398,7 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                                           value != null && value.isNotEmpty,
                                     )
                                     .join(', '),
-                                onEdit: _submitting
+                                onEdit: _submitting || _retryConfirmation
                                     ? null
                                     : () => _edit(BookingReviewField.address),
                               ),
@@ -322,7 +409,7 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                                 draft.symptoms.isEmpty
                                     ? 'None selected'
                                     : draft.symptoms.join(', '),
-                                onEdit: _submitting
+                                onEdit: _submitting || _retryConfirmation
                                     ? null
                                     : () => _edit(BookingReviewField.symptoms),
                               ),
@@ -333,7 +420,7 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                                 draft.notes?.isNotEmpty == true
                                     ? draft.notes!
                                     : 'No notes',
-                                onEdit: _submitting
+                                onEdit: _submitting || _retryConfirmation
                                     ? null
                                     : () => _edit(BookingReviewField.notes),
                               ),
@@ -342,7 +429,7 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                                 Icons.photo_library_outlined,
                                 'Photos attached',
                                 '${draft.imageUrls.length} photo(s)',
-                                onEdit: _submitting
+                                onEdit: _submitting || _retryConfirmation
                                     ? null
                                     : () => _edit(BookingReviewField.photos),
                               ),
@@ -355,7 +442,7 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                                     : MaterialLocalizations.of(
                                         context,
                                       ).formatCompactDate(draft.scheduledDate!),
-                                onEdit: _submitting
+                                onEdit: _submitting || _retryConfirmation
                                     ? null
                                     : () => _edit(BookingReviewField.date),
                               ),
@@ -364,63 +451,12 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                                 Icons.schedule,
                                 'Preferred time',
                                 draft.scheduledSlot ?? '—',
-                                onEdit: _submitting
+                                onEdit: _submitting || _retryConfirmation
                                     ? null
                                     : () => _edit(BookingReviewField.time),
                               ),
 
                               const SizedBox(height: 12),
-                              // Almost there banner
-                              Container(
-                                margin: const EdgeInsets.only(bottom: 20),
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF0FDF4),
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: const BoxDecoration(
-                                        color: Color(0xFF16A34A),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Icon(
-                                        Icons.check_circle_outline,
-                                        color: Colors.white,
-                                        size: 28,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 16),
-                                    const Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Almost there!',
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 16,
-                                              color: Colors.black87,
-                                            ),
-                                          ),
-                                          SizedBox(height: 4),
-                                          Text(
-                                            'Please review all the details carefully before confirming your booking.',
-                                            style: TextStyle(
-                                              color: Colors.black54,
-                                              fontSize: 13,
-                                              height: 1.3,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
                             ],
                           ),
                         ),
@@ -431,6 +467,13 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                               _error!,
                               style: const TextStyle(color: Colors.red),
                             ),
+                          ),
+
+                        if (_quote == null && !_pricingLoading)
+                          TextButton.icon(
+                            onPressed: _loadQuote,
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: const Text('Refresh price'),
                           ),
 
                         // Confirm Button
@@ -446,7 +489,10 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                               ),
                             ),
                             onPressed:
-                                _submitting || _pricingLoading || _quote == null
+                                _submitting ||
+                                    _pricingLoading ||
+                                    _quote == null ||
+                                    _slotNeedsReview
                                 ? null
                                 : _confirm,
                             icon: _submitting
@@ -463,7 +509,11 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                                     size: 20,
                                   ),
                             label: Text(
-                              _submitting ? 'Submitting...' : 'Confirm Booking',
+                              _submitting
+                                  ? 'Submitting...'
+                                  : _retryConfirmation
+                                  ? 'Retry confirmation'
+                                  : 'Confirm Booking',
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,

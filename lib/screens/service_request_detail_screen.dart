@@ -15,6 +15,7 @@ import 'service_visits_screen.dart';
 import 'reschedule_screen.dart';
 import 'cancel_request_screen.dart';
 import 'estimate_review_screen.dart';
+import '../widgets/gate_invite_card.dart';
 import 'proforma_review_screen.dart';
 import 'invoice_view_screen.dart';
 import 'reopen_request_screen.dart';
@@ -96,7 +97,12 @@ class _ServiceRequestDetailScreenState
     // shapes), rather than juggling two representations of the same data.
     ref.listen(serviceRequestRealtimeProvider(requestId), (previous, next) {
       final event = next.valueOrNull;
+      if (event?.type == RealtimeEventType.gateAccessChanged) {
+        ref.invalidate(gateInviteProvider(requestId));
+        return;
+      }
       if (event != null && event.type != RealtimeEventType.locationUpdated) {
+        ref.invalidate(gateInviteProvider(requestId));
         ref.invalidate(serviceRequestDetailProvider(requestId));
         ref.invalidate(activityLogProvider(requestId));
         ref.invalidate(serviceVisitsProvider(requestId));
@@ -112,6 +118,7 @@ class _ServiceRequestDetailScreenState
             ref.invalidate(activityLogProvider(requestId));
             ref.invalidate(serviceVisitsProvider(requestId));
             ref.invalidate(reopenHistoryProvider(requestId));
+            ref.invalidate(gateInviteProvider(requestId));
           },
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
@@ -119,6 +126,8 @@ class _ServiceRequestDetailScreenState
               _headerCard(context, sr),
               const SizedBox(height: 16),
               if (sr.assignee != null) _technicianCard(context, sr.assignee!),
+              if (sr.isActive && sr.assignee?.type == 'VENDOR')
+                GateInviteCard(requestId: requestId),
               if (sr.assignee != null && sr.isActive)
                 LiveMapSection(requestId: requestId),
               const UiSectionLabel('Booking details'),

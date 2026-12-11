@@ -2,7 +2,7 @@
 // src/realtime/index.ts emits (service-request.status-changed, .assigned,
 // technician.location-updated) — one shared event type so a single Stream
 // can carry all three to whichever screen/widget cares about a given kind.
-enum RealtimeEventType { statusChanged, assigned, locationUpdated }
+enum RealtimeEventType { statusChanged, assigned, locationUpdated, gateAccessChanged }
 
 class ServiceRequestRealtimeEvent {
   final RealtimeEventType type;
@@ -32,6 +32,9 @@ class ServiceRequestRealtimeEvent {
   factory ServiceRequestRealtimeEvent.assigned(Map<String, dynamic> json) {
     return ServiceRequestRealtimeEvent._(type: RealtimeEventType.assigned);
   }
+
+  factory ServiceRequestRealtimeEvent.gateAccessChanged() =>
+      ServiceRequestRealtimeEvent._(type: RealtimeEventType.gateAccessChanged);
 
   factory ServiceRequestRealtimeEvent.locationUpdated(Map<String, dynamic> json) {
     final geo = json['geo'] as Map<String, dynamic>?;
