@@ -12,16 +12,36 @@ final serviceCategoriesProvider =
     FutureProvider<List<ServiceCategory>>((ref) async {
   return ref.watch(catalogRepositoryProvider).listCategories();
 });
-final servicesByCategoryProvider =
-    FutureProvider.family<List<Service>, String?>((ref, categoryId) async {
-  return ref
-      .watch(catalogRepositoryProvider)
-      .listServices(categoryId: categoryId);
+final categoryServicesPageProvider = FutureProvider.autoDispose.family<
+    ({List<Service> items, bool hasMore}),
+    ({String categoryId, int page})>((ref, args) {
+  return ref.watch(catalogRepositoryProvider).listCategoryPage(args.categoryId, args.page);
+});
+
+const homeServicePreviewCount = 6;
+
+final homeServicePreviewProvider =
+    FutureProvider.family<List<Service>, String>((ref, categoryId) {
+  return ref.watch(catalogRepositoryProvider).listServices(
+        categoryId: categoryId,
+        limit: homeServicePreviewCount + 1,
+      );
 });
 
 final serviceDetailProvider =
     FutureProvider.family<Service, String>((ref, serviceId) async {
   return ref.watch(catalogRepositoryProvider).getService(serviceId);
+});
+
+final browseServicesProvider =
+    FutureProvider.family<List<Service>, String?>((ref, categoryId) {
+  return ref
+      .watch(catalogRepositoryProvider)
+      .listServices(categoryId: categoryId, allPages: true);
+});
+
+final catalogProductTypesProvider = FutureProvider<List<ServiceCategory>>((ref) {
+  return ref.watch(catalogRepositoryProvider).listProductTypes();
 });
 
 final serviceMediaProvider =

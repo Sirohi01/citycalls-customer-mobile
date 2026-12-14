@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/booking_repository.dart';
 import '../models/booking_models.dart';
@@ -33,14 +35,23 @@ final serviceSymptomsProvider = FutureProvider.family<List<ServiceCategory>, Str
   return ref.watch(bookingRepositoryProvider).listServiceSymptoms(serviceId);
 });
 
-// Re-resolves branch coverage using the booking address actually chosen in
-// the wizard (not the earlier Service Detail screen's PIN, which may belong
-// to a different saved address) — mirrors exactly what
-// serviceRequests.service.ts's resolveBranch() does at submit time, so the
-// slots shown here are for the same branch that will actually get the
-// request.
-final bookingBranchProvider = FutureProvider.autoDispose.family<CoverageResult, ({String serviceId, String pinCode})>((ref, args) {
-  return ref.watch(catalogRepositoryProvider).checkCoverage(args.serviceId, args.pinCode);
+// Coverage can be reused as the user moves through the wizard with the same
+// service and PIN. A different address PIN gets its own check.
+final bookingBranchProvider = FutureProvider.autoDispose
+    .family<CoverageResult, ({String serviceId, String pinCode})>((ref, args) async {
+  final link = ref.keepAlive();
+  final expiry = Timer(const Duration(minutes: 2), link.close);
+  ref.onDispose(expiry.cancel);
+  try {
+    final coverage = await ref
+        .watch(catalogRepositoryProvider)
+        .checkCoverage(args.serviceId, args.pinCode);
+    if (!coverage.serviceable) link.close();
+    return coverage;
+  } catch (_) {
+    link.close();
+    rethrow;
+  }
 });
 
 final appointmentSlotsProvider = FutureProvider.autoDispose.family<AppointmentSlotsResult, ({String branchId, DateTime date})>((ref, args) {

@@ -34,6 +34,8 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
   final _pinCodeController = TextEditingController();
   CoverageResult? _coverage;
   bool _checking = false;
+  String? _checkingPin;
+  int _coverageCheck = 0;
   String? _checkError;
   _PinSource _pinSource = _PinSource.manual;
   String? _savedAddressId;
@@ -47,32 +49,40 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
     _applyDefaultPin();
   }
 
-  // Starts from where the customer is right now (the same current location the
-  // home screen shows), and falls back to their default saved address when
-  // location is off, denied, or has no PIN. Either way they can switch to
-  // another saved address or type any PIN - see the chips in the card.
-  // Best-effort: if both fail the field stays empty and manual entry works.
   Future<void> _applyDefaultPin() async {
-    CurrentPlace? place;
-    try {
-      place = await ref
-          .read(currentPlaceProvider.future)
-          .timeout(const Duration(seconds: 4));
-    } catch (_) {
-      // Slow or failed lookup - fall through to the saved address.
-    }
-    if (!mounted || _userPicked) return;
-    if (place != null && place.hasPin) {
-      _useCurrent(place);
+    final current = ref.read(currentPlaceProvider).valueOrNull;
+    if (current != null && current.hasPin) {
+      _useCurrent(current);
       return;
     }
     try {
       final customer = await ref.read(myProfileProvider.future);
-      if (customer.addresses.isEmpty || !mounted || _userPicked) return;
-      _useSaved(customer.addresses.firstWhere((a) => a.isDefault,
-          orElse: () => customer.addresses.first));
+      if (!mounted || _userPicked) return;
+      final latestLocation = ref.read(currentPlaceProvider).valueOrNull;
+      if (latestLocation != null && latestLocation.hasPin) {
+        _useCurrent(latestLocation);
+        return;
+      }
+      if (customer.addresses.isNotEmpty) {
+        _useSaved(customer.addresses.firstWhere(
+          (address) => address.isDefault,
+          orElse: () => customer.addresses.first,
+        ));
+        return;
+      }
     } catch (_) {
-      // Best-effort - profile fetch failing here shouldn't block the page.
+      // A location or manual PIN can still be used.
+    }
+    if (!mounted || _userPicked) return;
+    try {
+      final place = await ref
+          .read(currentPlaceProvider.future)
+          .timeout(const Duration(seconds: 4));
+      if (mounted && !_userPicked && place != null && place.hasPin) {
+        _useCurrent(place);
+      }
+    } catch (_) {
+      // Leave the manual PIN field available.
     }
   }
 
@@ -102,21 +112,32 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
 
   Future<void> _checkCoverage() async {
     final pinCode = _pinCodeController.text.trim();
-    if (pinCode.length < 6) return;
+    if (!RegExp(r'^\d{6}$').hasMatch(pinCode) ||
+        (_checking && _checkingPin == pinCode)) {
+      return;
+    }
+    final check = ++_coverageCheck;
     setState(() {
+      _checkingPin = pinCode;
       _checking = true;
       _checkError = null;
       _coverage = null;
     });
     try {
-      final result = await ref
-          .read(catalogRepositoryProvider)
-          .checkCoverage(widget.serviceId, pinCode);
-      setState(() => _coverage = result);
-    } catch (e) {
-      setState(() => _checkError = 'Could not check coverage: $e');
+      final result = await ref.read(bookingBranchProvider(
+        (serviceId: widget.serviceId, pinCode: pinCode),
+      ).future);
+      if (mounted && check == _coverageCheck) {
+        setState(() => _coverage = result);
+      }
+    } catch (_) {
+      if (mounted && check == _coverageCheck) {
+        setState(() => _checkError = 'Could not check coverage. Try again.');
+      }
     } finally {
-      setState(() => _checking = false);
+      if (mounted && check == _coverageCheck) {
+        setState(() => _checking = false);
+      }
     }
   }
 
@@ -514,6 +535,9 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                         _userPicked = true;
                         _pinSource = _PinSource.manual;
                         _savedAddressId = null;
+                        _coverageCheck++;
+                        _checking = false;
+                        _checkError = null;
                         _coverage = null;
                       });
                       if (value.trim().length == 6) _checkCoverage();

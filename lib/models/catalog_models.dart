@@ -2,13 +2,21 @@ class ServiceCategory {
   final String id;
   final String label;
   final String? key;
+  final String? parentId;
 
-  ServiceCategory({required this.id, required this.label, this.key});
+  ServiceCategory({
+    required this.id,
+    required this.label,
+    this.key,
+    this.parentId,
+  });
 
   factory ServiceCategory.fromJson(Map<String, dynamic> json) {
     return ServiceCategory(
       id: json['_id'] as String,
       label: json['label'] as String,
+      key: json['key'] as String?,
+      parentId: json['parentId'] as String?,
     );
   }
 }

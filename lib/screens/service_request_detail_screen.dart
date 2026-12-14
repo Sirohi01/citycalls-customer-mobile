@@ -75,19 +75,6 @@ class _ServiceRequestDetailScreenState
   @override
   Widget build(BuildContext context) {
     final detail = ref.watch(serviceRequestDetailProvider(requestId));
-    final activityLog = ref.watch(activityLogProvider(requestId));
-    // Drives the "Work Details" entry point below — the button only appears
-    // once a technician has actually opened a visit, so it never leads to an
-    // empty screen.
-    final hasVisits =
-        ref.watch(serviceVisitsProvider(requestId)).valueOrNull?.isNotEmpty ??
-            false;
-    final reopenHistory =
-        ref.watch(reopenHistoryProvider(requestId)).valueOrNull ??
-            const <ReopenRecord>[];
-    final proformaAwaitingAcceptance =
-        ref.watch(proformaForRequestProvider(requestId)).valueOrNull?.status ==
-            'SHARED';
 
     // Status/assignment changes arrive over the same socket room the Live
     // Map section listens on (serviceRequestRealtimeProvider) — refetching
@@ -112,195 +99,205 @@ class _ServiceRequestDetailScreenState
     return Scaffold(
       appBar: AppBar(title: const Text('Booking details')),
       body: detail.when(
-        data: (sr) => RefreshIndicator(
-          onRefresh: () async {
-            ref.invalidate(serviceRequestDetailProvider(requestId));
-            ref.invalidate(activityLogProvider(requestId));
-            ref.invalidate(serviceVisitsProvider(requestId));
-            ref.invalidate(reopenHistoryProvider(requestId));
-            ref.invalidate(gateInviteProvider(requestId));
-          },
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-            children: [
-              _headerCard(context, sr),
-              const SizedBox(height: 16),
-              if (sr.assignee != null) _technicianCard(context, sr.assignee!),
-              if (sr.isActive && sr.assignee?.type == 'VENDOR')
-                GateInviteCard(requestId: requestId),
-              if (sr.assignee != null && sr.isActive)
-                LiveMapSection(requestId: requestId),
-              const UiSectionLabel('Booking details'),
-              UiCard(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                child: Column(
-                  children: [
-                    if (sr.bookingPrice != null)
-                      _infoCard(
-                          context,
-                          Icons.currency_rupee,
-                          sr.bookingPrice!['mode'] == 'ESTIMATE'
-                              ? 'Visit / inspection amount'
-                              : 'Agreed booking price',
-                          '₹${sr.bookingPrice!['total']} · ${sr.bookingPrice!['mode'] == 'HOURLY' ? '${sr.bookingPrice!['hours']} hours × ${sr.bookingPrice!['helpers']} helpers' : sr.bookingPrice!['mode']}'),
-                    _infoCard(context, Icons.location_on_outlined, 'Address',
-                        sr.addressLine),
-                    if (sr.symptoms.isNotEmpty) ...[
-                      const Divider(height: 1),
-                      _infoCard(context, Icons.report_gmailerrorred_outlined,
-                          'Issue', sr.symptoms.join(', ')),
+        data: (sr) {
+          final activityLog = ref.watch(activityLogProvider(requestId));
+          final hasVisits = ref.watch(serviceVisitsProvider(requestId))
+                  .valueOrNull?.isNotEmpty ?? false;
+          final reopenHistory = ref.watch(reopenHistoryProvider(requestId))
+                  .valueOrNull ?? const <ReopenRecord>[];
+          final proformaAwaitingAcceptance = sr.status == 'PAYMENT_PENDING' &&
+              ref.watch(proformaForRequestProvider(requestId))
+                      .valueOrNull?.status == 'SHARED';
+          return RefreshIndicator(
+            onRefresh: () async {
+              ref.invalidate(serviceRequestDetailProvider(requestId));
+              ref.invalidate(activityLogProvider(requestId));
+              ref.invalidate(serviceVisitsProvider(requestId));
+              ref.invalidate(reopenHistoryProvider(requestId));
+              ref.invalidate(gateInviteProvider(requestId));
+            },
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+              children: [
+                _headerCard(context, sr),
+                const SizedBox(height: 16),
+                if (sr.assignee != null) _technicianCard(context, sr.assignee!),
+                if (sr.isActive && sr.assignee?.type == 'VENDOR')
+                  GateInviteCard(requestId: requestId),
+                if (sr.assignee != null && sr.isActive)
+                  LiveMapSection(requestId: requestId),
+                const UiSectionLabel('Booking details'),
+                UiCard(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  child: Column(
+                    children: [
+                      if (sr.bookingPrice != null)
+                        _infoCard(
+                            context,
+                            Icons.currency_rupee,
+                            sr.bookingPrice!['mode'] == 'ESTIMATE'
+                                ? 'Visit / inspection amount'
+                                : 'Agreed booking price',
+                            '₹${sr.bookingPrice!['total']} · ${sr.bookingPrice!['mode'] == 'HOURLY' ? '${sr.bookingPrice!['hours']} hours × ${sr.bookingPrice!['helpers']} helpers' : sr.bookingPrice!['mode']}'),
+                      _infoCard(context, Icons.location_on_outlined, 'Address',
+                          sr.addressLine),
+                      if (sr.symptoms.isNotEmpty) ...[
+                        const Divider(height: 1),
+                        _infoCard(context, Icons.report_gmailerrorred_outlined,
+                            'Issue', sr.symptoms.join(', ')),
+                      ],
+                      if (sr.notes != null && sr.notes!.isNotEmpty) ...[
+                        const Divider(height: 1),
+                        _infoCard(
+                            context, Icons.notes_outlined, 'Notes', sr.notes!),
+                      ],
+                      if (sr.status == 'CANCELLED' &&
+                          sr.cancelReason != null) ...[
+                        const Divider(height: 1),
+                        _infoCard(context, Icons.cancel_outlined,
+                            'Cancellation reason', sr.cancelReason!),
+                      ],
                     ],
-                    if (sr.notes != null && sr.notes!.isNotEmpty) ...[
-                      const Divider(height: 1),
-                      _infoCard(
-                          context, Icons.notes_outlined, 'Notes', sr.notes!),
-                    ],
-                    if (sr.status == 'CANCELLED' &&
-                        sr.cancelReason != null) ...[
-                      const Divider(height: 1),
-                      _infoCard(context, Icons.cancel_outlined,
-                          'Cancellation reason', sr.cancelReason!),
-                    ],
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 18),
-              if (reopenHistory.isNotEmpty) ...[
-                _reopenHistoryCard(reopenHistory),
                 const SizedBox(height: 18),
-              ],
-              const UiSectionLabel('Booking timeline'),
-              UiCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    activityLog.when(
-                      data: (entries) => entries.isEmpty
-                          ? const Text('No updates yet.',
-                              style: TextStyle(color: kMuted))
-                          : Column(children: [
-                              for (var i = 0; i < entries.length; i++)
-                                _timelineEntry(entries[i],
-                                    isLast: i == entries.length - 1,
-                                    isFirst: i == 0)
-                            ]),
-                      loading: () =>
-                          const Center(child: CircularProgressIndicator()),
-                      error: (err, __) => AppErrorView(
-                        error: err,
-                        compact: true,
-                        onRetry: () =>
-                            ref.invalidate(activityLogProvider(requestId)),
+                if (reopenHistory.isNotEmpty) ...[
+                  _reopenHistoryCard(reopenHistory),
+                  const SizedBox(height: 18),
+                ],
+                const UiSectionLabel('Booking timeline'),
+                UiCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      activityLog.when(
+                        data: (entries) => entries.isEmpty
+                            ? const Text('No updates yet.',
+                                style: TextStyle(color: kMuted))
+                            : Column(children: [
+                                for (var i = 0; i < entries.length; i++)
+                                  _timelineEntry(entries[i],
+                                      isLast: i == entries.length - 1,
+                                      isFirst: i == 0)
+                              ]),
+                        loading: () =>
+                            const Center(child: CircularProgressIndicator()),
+                        error: (err, __) => AppErrorView(
+                          error: err,
+                          compact: true,
+                          onRetry: () =>
+                              ref.invalidate(activityLogProvider(requestId)),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 22),
-              // The technician's own record of the job — diagnosis, parts
-              // fitted, work notes and before/after photos. Previously none
-              // of this reached the customer at all, even though they get
-              // billed for the parts listed in it.
-              if (hasVisits)
-                _actionButton(
-                  context,
-                  Icons.assignment_outlined,
-                  'View Work Details',
-                  () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => ServiceVisitsScreen(
-                        requestId: requestId, requestNumber: sr.number),
-                  )),
-                ),
-              if (sr.status == 'ESTIMATE_SHARED' ||
-                  sr.status == 'AWAITING_CUSTOMER_APPROVAL')
-                _actionButton(
+                const SizedBox(height: 22),
+                // The technician's own record of the job — diagnosis, parts
+                // fitted, work notes and before/after photos. Previously none
+                // of this reached the customer at all, even though they get
+                // billed for the parts listed in it.
+                if (hasVisits)
+                  _actionButton(
                     context,
-                    Icons.receipt_long_outlined,
-                    'Review Estimate',
+                    Icons.assignment_outlined,
+                    'View Work Details',
                     () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) =>
-                            EstimateReviewScreen(requestId: requestId)))),
-              // The actual "move this request forward" action for this
-              // status — previously the only thing offered here was "Rate
-              // Your Experience", which submits feedback but never confirms
-              // completion, so the request could sit stuck on this status
-              // forever with no way for the customer to advance it.
-              if (sr.status == 'CUSTOMER_CONFIRMATION_PENDING')
-                _actionButton(
-                    context,
-                    Icons.check_circle_outline,
-                    _confirming ? 'Confirming...' : 'Confirm Completion',
-                    _confirming ? () {} : _confirmCompletion),
-              // The bill is auto-generated from the already-approved Estimate
-              // (no re-typed amounts) but still needs this one explicit tap —
-              // same reasoning as Confirm Completion above: a financial
-              // commitment shouldn't advance silently without the customer
-              // seeing it.
-              if (sr.status == 'PAYMENT_PENDING' && proformaAwaitingAcceptance)
-                _actionButton(
-                    context,
-                    Icons.request_quote_outlined,
-                    'Review Bill',
-                    () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) =>
-                            ProformaReviewScreen(requestId: requestId)))),
-              if (sr.status == 'PAYMENT_PENDING' ||
-                  sr.status == 'PARTIALLY_PAID' ||
-                  sr.status == 'PAID')
-                _actionButton(
-                    context,
-                    Icons.receipt_outlined,
-                    'View Invoice',
-                    () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) =>
-                            InvoiceViewScreen(requestId: requestId)))),
-              if (sr.status == 'SERVICE_COMPLETED' ||
-                  sr.status == 'CUSTOMER_CONFIRMATION_PENDING')
-                _actionButton(
-                    context,
-                    Icons.star_outline,
-                    'Rate Your Experience',
-                    () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => FeedbackScreen(requestId: requestId)))),
-              if (sr.status == 'APPOINTMENT_SCHEDULED')
-                _actionButton(
-                    context,
-                    Icons.event_repeat,
-                    'Reschedule',
-                    () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) =>
-                            RescheduleScreen(requestId: requestId)))),
-              if (isCancellableStatus(sr.status))
-                _actionButton(
-                  context,
-                  Icons.close,
-                  'Cancel Request',
-                  () async {
-                    final cancelled = await Navigator.of(context).push<bool>(
-                      MaterialPageRoute(
+                      builder: (_) => ServiceVisitsScreen(
+                          requestId: requestId, requestNumber: sr.number),
+                    )),
+                  ),
+                if (sr.status == 'ESTIMATE_SHARED' ||
+                    sr.status == 'AWAITING_CUSTOMER_APPROVAL')
+                  _actionButton(
+                      context,
+                      Icons.receipt_long_outlined,
+                      'Review Estimate',
+                      () => Navigator.of(context).push(MaterialPageRoute(
                           builder: (_) =>
-                              CancelRequestScreen(requestId: requestId)),
-                    );
-                    if (cancelled == true) {
-                      ref.invalidate(serviceRequestDetailProvider(requestId));
-                      ref.invalidate(activityLogProvider(requestId));
-                      ref.invalidate(myServiceRequestsProvider);
-                    }
-                  },
-                  destructive: true,
-                ),
-              if (sr.status == 'CLOSED' || sr.status == 'PAID')
-                _actionButton(
+                              EstimateReviewScreen(requestId: requestId)))),
+                // The actual "move this request forward" action for this
+                // status — previously the only thing offered here was "Rate
+                // Your Experience", which submits feedback but never confirms
+                // completion, so the request could sit stuck on this status
+                // forever with no way for the customer to advance it.
+                if (sr.status == 'CUSTOMER_CONFIRMATION_PENDING')
+                  _actionButton(
+                      context,
+                      Icons.check_circle_outline,
+                      _confirming ? 'Confirming...' : 'Confirm Completion',
+                      _confirming ? () {} : _confirmCompletion),
+                // The bill is auto-generated from the already-approved Estimate
+                // (no re-typed amounts) but still needs this one explicit tap —
+                // same reasoning as Confirm Completion above: a financial
+                // commitment shouldn't advance silently without the customer
+                // seeing it.
+                if (sr.status == 'PAYMENT_PENDING' && proformaAwaitingAcceptance)
+                  _actionButton(
+                      context,
+                      Icons.request_quote_outlined,
+                      'Review Bill',
+                      () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) =>
+                              ProformaReviewScreen(requestId: requestId)))),
+                if (sr.status == 'PAYMENT_PENDING' ||
+                    sr.status == 'PARTIALLY_PAID' ||
+                    sr.status == 'PAID')
+                  _actionButton(
+                      context,
+                      Icons.receipt_outlined,
+                      'View Invoice',
+                      () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) =>
+                              InvoiceViewScreen(requestId: requestId)))),
+                if (sr.status == 'SERVICE_COMPLETED' ||
+                    sr.status == 'CUSTOMER_CONFIRMATION_PENDING')
+                  _actionButton(
+                      context,
+                      Icons.star_outline,
+                      'Rate Your Experience',
+                      () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => FeedbackScreen(requestId: requestId)))),
+                if (sr.status == 'APPOINTMENT_SCHEDULED')
+                  _actionButton(
+                      context,
+                      Icons.event_repeat,
+                      'Reschedule',
+                      () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) =>
+                              RescheduleScreen(requestId: requestId)))),
+                if (isCancellableStatus(sr.status))
+                  _actionButton(
                     context,
-                    Icons.replay,
-                    'Reopen Request',
-                    () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) =>
-                            ReopenRequestScreen(requestId: requestId)))),
-            ],
-          ),
-        ),
+                    Icons.close,
+                    'Cancel Request',
+                    () async {
+                      final cancelled = await Navigator.of(context).push<bool>(
+                        MaterialPageRoute(
+                            builder: (_) =>
+                                CancelRequestScreen(requestId: requestId)),
+                      );
+                      if (cancelled == true) {
+                        ref.invalidate(serviceRequestDetailProvider(requestId));
+                        ref.invalidate(activityLogProvider(requestId));
+                        ref.invalidate(myServiceRequestsProvider);
+                      }
+                    },
+                    destructive: true,
+                  ),
+                if (sr.status == 'CLOSED' || sr.status == 'PAID')
+                  _actionButton(
+                      context,
+                      Icons.replay,
+                      'Reopen Request',
+                      () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) =>
+                              ReopenRequestScreen(requestId: requestId)))),
+              ],
+            ),
+          );
+        },
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, _) => Center(
           child: AppErrorView(

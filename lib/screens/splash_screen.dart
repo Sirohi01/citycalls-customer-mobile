@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/intro_storage.dart';
 import '../providers/auth_providers.dart';
+import '../providers/customer_providers.dart';
 import 'otp_request_screen.dart';
 import 'profile_setup_screen.dart';
 import 'main_shell.dart';
@@ -73,14 +74,17 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     // already seen (covers users who updated from a build without the flag).
     var skipIntro = await IntroStorage.isSeen();
     try {
-      final customer = await ref
-          .read(customerRepositoryProvider)
-          .getMyProfile()
-          .timeout(const Duration(seconds: 8));
-      destination = customer.needsProfileSetup
-          ? const ProfileSetupScreen()
-          : const MainShell();
-      skipIntro = true;
+      if (await ref.read(apiClientProvider).readRefreshToken() == null) {
+        destination = const OtpRequestScreen();
+      } else {
+        final customer = await ref
+            .read(myProfileProvider.future)
+            .timeout(const Duration(seconds: 8));
+        destination = customer.needsProfileSetup
+            ? const ProfileSetupScreen()
+            : const MainShell();
+        skipIntro = true;
+      }
     } catch (_) {
       // A saved session survives a slow or offline start: ApiClient only
       // deletes the tokens when the server actually rejects the session, so
@@ -143,16 +147,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                       position: _taglineSlide,
                       child: FadeTransition(
                         opacity: _taglineFade,
-                        child: RichText(
-                          text: const TextSpan(children: [
-                            TextSpan(
-                                text: 'Built for brand services ',
-                                style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600)),
-                            // TextSpan(text: 'On Call.', style: TextStyle(color: AppColors.lime500, fontSize: 16, fontWeight: FontWeight.w600)),
-                          ]),
+                        child: const Text(
+                          'built for brand services',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),

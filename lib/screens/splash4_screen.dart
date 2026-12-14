@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../data/intro_storage.dart';
 import '../theme/app_theme.dart';
+import '../widgets/citycalls_wordmark.dart';
 
 class Splash4Screen extends StatefulWidget {
   final Widget nextScreen;
@@ -45,11 +46,7 @@ class _Splash4ScreenState extends State<Splash4Screen> {
               child: Column(
                 children: [
                   const SizedBox(height: 56),
-                  Image.asset(
-                    'assets/images/logo.png',
-                    height: 48,
-                    fit: BoxFit.contain,
-                  ),
+                  const CityCallsWordmark(height: 48),
                   const SizedBox(height: 24),
                   const Text('Quick Booking,',
                       style: TextStyle(

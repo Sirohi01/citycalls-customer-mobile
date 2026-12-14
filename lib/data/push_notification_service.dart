@@ -18,26 +18,36 @@ class PushNotificationService {
   PushNotificationService(this._customerRepo);
 
   bool _tapHandlersAttached = false;
+  bool _active = false;
+  int _generation = 0;
+
+  void stop() {
+    _active = false;
+    _generation++;
+    _tokenRefreshSub?.cancel();
+    _tokenRefreshSub = null;
+  }
+
   StreamSubscription<String>? _tokenRefreshSub;
 
   Future<void> initialize() async {
-    final messaging = FirebaseMessaging.instance;
-    // Queued behind the location prompt — see PermissionQueue.
-    await PermissionQueue.run(() =>
-        messaging.requestPermission(alert: true, badge: true, sound: true));
-
-    final token = await messaging.getToken();
-    if (token != null) await _registerSafely(token);
-
-    // Tokens rotate (app reinstall, data clear, FCM-side refresh) — without
-    // this, a device would silently stop receiving pushes after a rotation
-    // until the next full app restart happened to re-register. initialize()
-    // runs on every MainShell mount (each login), so the previous listener is
-    // replaced rather than stacked.
-    await _tokenRefreshSub?.cancel();
-    _tokenRefreshSub = messaging.onTokenRefresh.listen(_registerSafely);
-
-    _attachTapHandlers(messaging);
+    stop();
+    _active = true;
+    final generation = _generation;
+    try {
+      final messaging = FirebaseMessaging.instance;
+      await PermissionQueue.run(() =>
+          messaging.requestPermission(alert: true, badge: true, sound: true));
+      if (generation != _generation) return;
+      final token = await messaging.getToken();
+      if (generation != _generation) return;
+      if (token != null) await _registerSafely(token);
+      if (generation != _generation) return;
+      _tokenRefreshSub = messaging.onTokenRefresh.listen(_registerSafely);
+      _attachTapHandlers(messaging);
+    } catch (_) {
+      // Push registration is best-effort.
+    }
   }
 
   // Tapping a push used to do nothing at all — the app only ever showed a
@@ -56,12 +66,14 @@ class PushNotificationService {
 
     // A push that launched the app from terminated state isn't delivered
     // through onMessageOpenedApp — it's only readable once, here.
+    final generation = _generation;
     messaging.getInitialMessage().then((message) {
-      if (message != null) _openFor(message);
+      if (generation == _generation && message != null) _openFor(message);
     });
   }
 
   void _openFor(RemoteMessage message) {
+    if (!_active) return;
     final navigator = appNavigator;
     if (navigator == null) return;
     final triggerKey =
@@ -100,6 +112,7 @@ class PushNotificationService {
       triggerKey.contains('technician');
 
   Future<void> _registerSafely(String token) async {
+    if (!_active) return;
     try {
       await _customerRepo.registerFcmToken(token);
     } catch (_) {
@@ -114,6 +127,7 @@ class PushNotificationService {
   // receive the previous account's tokens still registered against them,
   // since registerFcmToken uses $addToSet without ever clearing old owners).
   Future<void> unregisterCurrentToken() async {
+    stop();
     try {
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null) await _customerRepo.unregisterFcmToken(token);

@@ -17,7 +17,7 @@ Future<void> startVoiceSearch(BuildContext context) async {
     ),
     builder: (_) => const _VoiceSearchSheet(),
   );
-  if (words == null || words.trim().isEmpty) return;
+  if (!navigator.mounted || words == null || words.trim().isEmpty) return;
   navigator.push(MaterialPageRoute(
     builder: (_) =>
         ServiceBrowseScreen(title: 'Search', initialQuery: words.trim()),

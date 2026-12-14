@@ -10,6 +10,7 @@ import '../screens/profile_screen.dart';
 import '../screens/service_browse_screen.dart';
 import '../screens/notifications_screen.dart';
 import '../theme/app_theme.dart';
+import 'citycalls_wordmark.dart';
 import 'voice_search_sheet.dart';
 
 /// Fixed header: menu, logo and notifications. [foreground] is the icon and
@@ -55,10 +56,6 @@ class _HeaderRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // The lime "City" washes out on a light header; use the brand green there.
-    final cityColor = foreground == Colors.white
-        ? const Color(0xFF8BD450)
-        : const Color(0xFF16A34A);
     final hasUnreadNotification = ref
             .watch(myNotificationsProvider)
             .valueOrNull
@@ -77,23 +74,9 @@ class _HeaderRow extends ConsumerWidget {
               child: Icon(Icons.menu_rounded, size: 28, color: foreground),
             ),
           ),
-          // The logo asset has dark "Calls" lettering, which disappears on
-          // the dark header — so the wordmark is drawn as text instead.
-          Text.rich(
-            TextSpan(
-              style: const TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.5,
-                height: 1,
-              ),
-              children: [
-                TextSpan(text: 'City', style: TextStyle(color: cityColor)),
-                TextSpan(
-                    text: 'Calls',
-                    style: TextStyle(
-                        color: foreground, fontWeight: FontWeight.w500)),
-              ],
+          Flexible(
+            child: CityCallsWordmark(
+              onLightBackground: foreground != Colors.white,
             ),
           ),
           InkWell(
@@ -436,7 +419,9 @@ class _SearchBar extends StatelessWidget {
     return InkWell(
       onTap: () {
         Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const ServiceBrowseScreen()),
+          MaterialPageRoute(
+            builder: (_) => const ServiceBrowseScreen(autofocusSearch: true),
+          ),
         );
       },
       borderRadius: BorderRadius.circular(14),

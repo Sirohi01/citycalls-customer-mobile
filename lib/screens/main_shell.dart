@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../widgets/lazy_tab_stack.dart';
 import '../app_navigator.dart';
 import '../providers/location_providers.dart';
 import '../providers/notification_providers.dart';
@@ -137,7 +138,7 @@ class _MainShellState extends ConsumerState<MainShell>
           if (!didPop) _handleBack();
         },
         child: Scaffold(
-          body: IndexedStack(index: _index, children: _tabs),
+          body: LazyTabStack(index: _index, children: _tabs),
           bottomNavigationBar: _BottomNavBar(
             currentIndex: _index,
             onSelect: _selectTab,

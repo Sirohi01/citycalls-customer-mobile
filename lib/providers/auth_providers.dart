@@ -102,6 +102,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<void> requestOtp(String mobile,
       {String? signupName, String? signupEmail, bool rememberMe = true}) async {
+    if (state.isLoading) return;
     state = state.copyWith(
       isLoading: true,
       errorMessage: null,
@@ -123,6 +124,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> verifyOtp(String otp) async {
+    if (state.isLoading) return;
     final mobile = state.mobile;
     if (mobile == null) return;
     state = state.copyWith(isLoading: true, errorMessage: null);

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../data/catalog_search.dart';
 import '../models/catalog_models.dart';
 import '../providers/catalog_providers.dart';
 import '../widgets/state_views.dart';
@@ -11,6 +12,7 @@ class ServiceBrowseScreen extends ConsumerStatefulWidget {
   final String title;
   final VoidCallback? onBack;
   final String? initialQuery;
+  final bool autofocusSearch;
 
   const ServiceBrowseScreen({
     super.key,
@@ -18,6 +20,7 @@ class ServiceBrowseScreen extends ConsumerStatefulWidget {
     this.title = 'Explore Services',
     this.onBack,
     this.initialQuery,
+    this.autofocusSearch = false,
   });
 
   @override
@@ -29,29 +32,53 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
   late String? _selectedCategoryId = widget.initialCategoryId;
   late final _searchController =
       TextEditingController(text: widget.initialQuery?.trim() ?? '');
-  late String _query = (widget.initialQuery ?? '').trim().toLowerCase();
+  final _resultsController = ScrollController();
+  late String _query = _searchController.text;
+
+  void _updateQuery(String query) {
+    setState(() => _query = query.trim());
+    if (_resultsController.hasClients) _resultsController.jumpTo(0);
+  }
+
+  void _openCategory(ServiceCategory category) {
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ServiceBrowseScreen(initialCategoryId: category.id),
+    ));
+  }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _resultsController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final categories = ref.watch(serviceCategoriesProvider);
-    final isSearching = _query.isNotEmpty;
-    final services = ref.watch(
-        servicesByCategoryProvider(isSearching ? null : _selectedCategoryId));
+    final search = CatalogSearch(_query);
+    final isSearching = !search.isEmpty;
+    final services = ref.watch(browseServicesProvider(_selectedCategoryId));
+    final productTypes =
+        isSearching ? ref.watch(catalogProductTypesProvider) : null;
     final canGoBack = widget.onBack != null || Navigator.canPop(context);
     final categoryList = categories.valueOrNull ?? const <ServiceCategory>[];
     final selectedCategory = _findCategory(categoryList, _selectedCategoryId);
     final isCategoryPage = widget.initialCategoryId != null;
     final headerTitle = isCategoryPage
         ? selectedCategory?.label ?? 'Services'
-        : 'Explore Services';
+        : widget.title;
+    final matchingCategories = isSearching && _selectedCategoryId == null
+        ? search.matchingCategories(categoryList)
+        : const <ServiceCategory>[];
+    final categoryError = isSearching && !categories.hasValue
+        ? categories.error
+        : null;
     final headerSubtitle = isSearching
-        ? 'Searching across all categories'
+        ? selectedCategory == null
+            ? 'Searching across all categories'
+            : 'Searching in ${selectedCategory.label}'
         : isCategoryPage
             ? 'Choose the right ${selectedCategory?.label.toLowerCase() ?? 'service'} option'
             : 'Professional help for your home';
@@ -149,11 +176,11 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                     ),
                     child: TextField(
                       controller: _searchController,
+                      autofocus: widget.autofocusSearch,
                       textInputAction: TextInputAction.search,
-                      onChanged: (v) =>
-                          setState(() => _query = v.trim().toLowerCase()),
+                      onChanged: _updateQuery,
                       decoration: InputDecoration(
-                        hintText: 'Search AC, cleaning, pest control...',
+                        hintText: 'Search categories or services',
                         hintStyle: const TextStyle(
                             color: Color(0xFF94A3B8), fontSize: 13.5),
                         prefixIcon: const Icon(Icons.search_rounded,
@@ -162,10 +189,10 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                             ? null
                             : IconButton(
                                 icon: const Icon(Icons.close_rounded, size: 18),
-                                onPressed: () => setState(() {
+                                onPressed: () {
                                   _searchController.clear();
-                                  _query = '';
-                                }),
+                                  _updateQuery('');
+                                },
                               ),
                         border: InputBorder.none,
                         contentPadding:
@@ -176,8 +203,11 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                 ),
                 Expanded(
                   child: CustomScrollView(
+                    controller: _resultsController,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
                     slivers: [
-                      if (_query.isEmpty && widget.initialCategoryId == null)
+                      if (!isSearching && !isCategoryPage)
                         SliverToBoxAdapter(
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(0, 8, 0, 14),
@@ -192,8 +222,29 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                                   height: 132,
                                   child: Center(
                                       child: CircularProgressIndicator())),
-                              error: (_, __) => const SizedBox.shrink(),
+                              error: (error, _) => AppErrorView(
+                                error: error,
+                                compact: true,
+                                onRetry: () =>
+                                    ref.invalidate(serviceCategoriesProvider),
+                              ),
                             ),
+                          ),
+                        ),
+                      if (matchingCategories.isNotEmpty)
+                        SliverToBoxAdapter(
+                          child: _MatchingCategories(
+                            categories: matchingCategories,
+                            onSelect: _openCategory,
+                          ),
+                        ),
+                      if (categoryError != null && services.hasValue)
+                        SliverToBoxAdapter(
+                          child: AppErrorView(
+                            error: categoryError,
+                            compact: true,
+                            onRetry: () =>
+                                ref.invalidate(serviceCategoriesProvider),
                           ),
                         ),
                       SliverToBoxAdapter(
@@ -201,66 +252,65 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                           padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
                           child: _CatalogSummary(
                             isSearching: isSearching,
-                            selectedCategoryId: _selectedCategoryId,
-                            categories: categoryList,
+                            category: selectedCategory,
                           ),
                         ),
                       ),
-                      SliverToBoxAdapter(
-                        child: services.when(
-                          data: (allItems) {
-                            final categoryLabels = {
-                              for (final category in categoryList)
-                                category.id: category.label.toLowerCase(),
-                            };
-                            final tokens = _query
-                                .split(RegExp(r'\s+'))
-                                .where((part) => part.isNotEmpty)
-                                .toList();
-                            final items = tokens.isEmpty
-                                ? allItems
-                                : allItems.where((service) {
-                                    final haystack = [
-                                      service.name,
-                                      service.description ?? '',
-                                      categoryLabels[service.categoryId] ?? '',
-                                    ].join(' ').toLowerCase();
-                                    return tokens.every(haystack.contains);
-                                  }).toList();
-                            return items.isEmpty
-                                ? AppEmptyView(
-                                    icon: _query.isEmpty
-                                        ? Icons.home_repair_service_outlined
-                                        : Icons.search_off_rounded,
-                                    title: _query.isEmpty
-                                        ? 'Nothing here yet'
-                                        : 'No match for "$_query"',
-                                    subtitle: _query.isEmpty
-                                        ? 'This category has no services listed right now.'
-                                        : 'Try a shorter word, or browse the categories above.',
-                                  )
-                                : ListView.separated(
-                                    shrinkWrap: true,
-                                    physics:
-                                        const NeverScrollableScrollPhysics(),
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 16),
-                                    itemCount: items.length,
-                                    separatorBuilder: (_, __) =>
-                                        const SizedBox(height: 8),
-                                    itemBuilder: (context, index) =>
-                                        _ServiceCard(service: items[index]),
-                                  );
-                          },
-                          loading: () => const Center(
-                              child: Padding(
-                                  padding: EdgeInsets.all(32),
-                                  child: CircularProgressIndicator())),
-                          error: (err, _) => AppErrorView(
-                            error: err,
+                      services.when(
+                        data: (allItems) {
+                          final items = search.matchingServices(
+                            allItems,
+                            categories: categoryList,
+                            productTypes:
+                                productTypes?.valueOrNull ?? const [],
+                          );
+                          if (items.isEmpty) {
+                            if (isSearching &&
+                                (categories.isLoading ||
+                                    productTypes?.isLoading == true)) {
+                              return const _CatalogLoading();
+                            }
+                            final metadataError = productTypes?.error;
+                            if (metadataError != null) {
+                              return SliverToBoxAdapter(
+                                child: AppErrorView(
+                                  error: metadataError,
+                                  onRetry: () =>
+                                      ref.invalidate(catalogProductTypesProvider),
+                                ),
+                              );
+                            }
+                            return SliverToBoxAdapter(
+                              child: AppEmptyView(
+                                icon: isSearching
+                                    ? Icons.search_off_rounded
+                                    : Icons.home_repair_service_outlined,
+                                title: isSearching
+                                    ? 'No services match "$_query"'
+                                    : 'Nothing here yet',
+                                subtitle: isSearching
+                                    ? 'Try a category, appliance or service name.'
+                                    : 'No services are listed here right now.',
+                              ),
+                            );
+                          }
+                          return SliverPadding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            sliver: SliverList.separated(
+                              itemCount: items.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 8),
+                              itemBuilder: (context, index) =>
+                                  _ServiceCard(service: items[index]),
+                            ),
+                          );
+                        },
+                        loading: () => const _CatalogLoading(),
+                        error: (error, _) => SliverToBoxAdapter(
+                          child: AppErrorView(
+                            error: error,
                             onRetry: () => ref.invalidate(
-                                servicesByCategoryProvider(
-                                    isSearching ? null : _selectedCategoryId)),
+                                browseServicesProvider(_selectedCategoryId)),
                           ),
                         ),
                       ),
@@ -274,6 +324,65 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                   ),
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CatalogLoading extends StatelessWidget {
+  const _CatalogLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SliverToBoxAdapter(
+      child: Padding(
+        padding: EdgeInsets.all(32),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+    );
+  }
+}
+
+class _MatchingCategories extends StatelessWidget {
+  const _MatchingCategories({required this.categories, required this.onSelect});
+
+  final List<ServiceCategory> categories;
+  final ValueChanged<ServiceCategory> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              'Matching categories',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            ),
+          ),
+          SizedBox(
+            height: 36 + MediaQuery.textScalerOf(context).scale(14),
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: categories.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final category = categories[index];
+                return Center(
+                  child: ActionChip(
+                    label: Text(category.label),
+                    avatar: const Icon(Icons.chevron_right_rounded, size: 18),
+                    onPressed: () => onSelect(category),
+                  ),
+                );
+              },
             ),
           ),
         ],
@@ -341,8 +450,7 @@ class _CategoryImageRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const maxItems = 5;
-    final items = categories.take(maxItems).toList();
+    if (categories.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -359,22 +467,23 @@ class _CategoryImageRail extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (int i = 0; i < items.length; i++) ...[
-                _CategoryImageCard(
-                  category: items[i],
-                  index: i,
-                  selected: selectedCategoryId == items[i].id,
-                  onTap: () => onSelect(
-                      selectedCategoryId == items[i].id ? null : items[i].id),
-                ),
-                if (i != items.length - 1) const SizedBox(width: 5),
-              ],
-            ],
+        SizedBox(
+          height: 76 + 2 * MediaQuery.textScalerOf(context).scale(12),
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: categories.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 5),
+            itemBuilder: (context, index) {
+              final category = categories[index];
+              final isSelected = selectedCategoryId == category.id;
+              return _CategoryImageCard(
+                category: category,
+                index: index,
+                selected: isSelected,
+                onTap: () => onSelect(isSelected ? null : category.id),
+              );
+            },
           ),
         ),
       ],
@@ -498,30 +607,17 @@ const _categoryIconColors = [
 
 class _CatalogSummary extends StatelessWidget {
   final bool isSearching;
-  final String? selectedCategoryId;
-  final List<ServiceCategory> categories;
+  final ServiceCategory? category;
 
   const _CatalogSummary(
-      {required this.isSearching,
-      required this.selectedCategoryId,
-      required this.categories});
+      {required this.isSearching, required this.category});
 
   @override
   Widget build(BuildContext context) {
-    ServiceCategory? selected;
-    for (final category in categories) {
-      if (category.id == selectedCategoryId) {
-        selected = category;
-        break;
-      }
-    }
-    final title =
-        isSearching ? 'Search results' : selected?.label ?? 'All Services';
-    final subtitle = isSearching
-        ? 'Best matches from every category'
-        : selected == null
-            ? 'Browse every available CityCalls service'
-            : 'Handpicked services in this category';
+    final title = isSearching ? 'Services' : category?.label ?? 'All Services';
+    final subtitle = category == null
+        ? 'Browse every available CityCalls service'
+        : 'Handpicked services in this category';
 
     return Row(
       children: [
@@ -535,12 +631,14 @@ class _CatalogSummary extends StatelessWidget {
                       fontWeight: FontWeight.w800,
                       color: Color(0xFF0F172A),
                       letterSpacing: -0.2)),
-              const SizedBox(height: 2),
-              Text(subtitle,
-                  style: const TextStyle(
-                      fontSize: 12.5,
-                      color: Color(0xFF64748B),
-                      fontWeight: FontWeight.w500)),
+              if (!isSearching) ...[
+                const SizedBox(height: 2),
+                Text(subtitle,
+                    style: const TextStyle(
+                        fontSize: 12.5,
+                        color: Color(0xFF64748B),
+                        fontWeight: FontWeight.w500)),
+              ],
             ],
           ),
         ),
@@ -689,7 +787,7 @@ class _ServiceCard extends ConsumerWidget {
         final images = files.where((f) => !f.isVideo);
         return images.isEmpty
             ? null
-            : catalogRepo.resolveMediaUrl(images.first);
+            : catalogRepo.resolveMediaThumbnailUrl(images.first, size: 320);
       },
       orElse: () => null,
     );
@@ -729,6 +827,7 @@ class _ServiceCard extends ConsumerWidget {
                       ? Image.network(
                           thumbnailUrl,
                           fit: BoxFit.cover,
+                          cacheWidth: 320,
                           errorBuilder: (_, __, ___) =>
                               Icon(themeIcon, color: themeColor, size: 34),
                           loadingBuilder: (context, child, progress) =>

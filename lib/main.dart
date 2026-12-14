@@ -60,8 +60,10 @@ class _CityCallsCustomerAppState extends ConsumerState<CityCallsCustomerApp> {
     ref.read(socketServiceProvider).disconnect();
     resetSessionState(ProviderScope.containerOf(context));
     navigator.pushAndRemoveUntil(
-      MaterialPageRoute(
-          builder: (_) => const OtpRequestScreen(sessionExpired: true)),
+      PageRouteBuilder<void>(
+        pageBuilder: (_, __, ___) => const OtpRequestScreen(sessionExpired: true),
+        transitionDuration: Duration.zero,
+      ),
       (route) => false,
     );
   }

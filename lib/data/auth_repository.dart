@@ -48,21 +48,7 @@ class AuthRepository {
   // Clearing only the local token (the previous behaviour) left the refresh
   // token valid on the backend until it naturally expired, so a leaked token
   // stayed usable after the user had "logged out".
-  Future<void> logout() async {
-    final refreshToken = await _client.readRefreshToken();
-    if (refreshToken != null) {
-      try {
-        await _client.dio
-            .post('/auth/logout', data: {'refreshToken': refreshToken});
-      } on DioException {
-        // Best-effort — a network failure here must not block the user from
-        // logging out locally, which is the part they actually see.
-      }
-    }
-    await _client.clearTokens();
-    // The last number is kept on purpose: the login screen offers it back
-    // ("Continue with +91 …") next to "Use a different number".
-  }
+  Future<void> logout() => _client.logout();
 
   // Every device currently signed in to this account. Self-scoped
   // (auth.routes.ts gates these on authMiddleware alone), so a CUSTOMER role

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
+import 'citycalls_wordmark.dart';
 
 class AuthBackground extends StatefulWidget {
   final Widget child;
@@ -85,8 +86,7 @@ class _AuthBackgroundState extends State<AuthBackground>
                   opacity: _fadeLogo,
                   child: SlideTransition(
                     position: _slideLogo,
-                    child: Image.asset('assets/images/logo.png',
-                        height: 72, fit: BoxFit.contain),
+                    child: const CityCallsWordmark(height: 64),
                   ),
                 ),
                 const SizedBox(height: 36),

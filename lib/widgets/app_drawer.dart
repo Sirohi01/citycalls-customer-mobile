@@ -8,6 +8,7 @@ import '../screens/favourites_screen.dart';
 import 'profile_avatar.dart';
 import '../screens/service_browse_screen.dart';
 import '../app_navigator.dart';
+import 'citycalls_wordmark.dart';
 
 // Brand palette, matching the home header (dark) and CityCalls green.
 const _kDark = Color(0xFF0B0B0B);
@@ -170,7 +171,7 @@ class AppDrawer extends ConsumerWidget {
                   ),
                   const SizedBox(height: 10),
                   const Text(
-                    'CityCalls Built for brand services',
+                    'CityCalls built for brand services',
                     style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
                   ),
                 ],
@@ -235,23 +236,7 @@ class _DrawerHeader extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Text.rich(
-                TextSpan(
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.5,
-                    height: 1,
-                  ),
-                  children: [
-                    TextSpan(text: 'City', style: TextStyle(color: _kLime)),
-                    TextSpan(
-                        text: 'Calls',
-                        style: TextStyle(
-                            color: Colors.white, fontWeight: FontWeight.w500)),
-                  ],
-                ),
-              ),
+              const CityCallsWordmark(height: 26),
               const Spacer(),
               IconButton(
                 onPressed: onClose,

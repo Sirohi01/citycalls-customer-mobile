@@ -39,32 +39,32 @@ class _AddressSelectScreenState extends ConsumerState<AddressSelectScreen> {
   Future<void> _preselect() async {
     try {
       final customer = await ref.read(myProfileProvider.future);
+      if (!mounted || _userPicked) return;
+
+      final draft = widget.draft;
+      final preferred = customer.addresses
+          .where((address) => address.id == draft.preferredAddressId)
+          .firstOrNull;
+      final samePin = customer.addresses
+          .where((address) => address.pinCode == draft.pinCode);
+      final saved = samePin.where((address) => address.isDefault).firstOrNull ??
+          samePin.firstOrNull;
+      if (preferred != null || (!draft.preferCurrentLocation && saved != null)) {
+        setState(() => _selectedAddressId = (preferred ?? saved)!.id);
+        return;
+      }
+
       final place = await ref
           .read(currentPlaceProvider.future)
           .timeout(const Duration(seconds: 3), onTimeout: () => null);
       if (!mounted || _userPicked) return;
-
-      final draft = widget.draft;
-      final currentUsable = place != null && place.hasPin;
-      CustomerAddress? saved;
-      if (draft.preferredAddressId != null) {
-        saved = customer.addresses
-            .where((a) => a.id == draft.preferredAddressId)
-            .firstOrNull;
-      }
-      if (saved == null && !(draft.preferCurrentLocation && currentUsable)) {
-        final samePin =
-            customer.addresses.where((a) => a.pinCode == draft.pinCode);
-        saved = samePin.where((a) => a.isDefault).firstOrNull ??
-            samePin.firstOrNull;
-      }
-
       setState(() {
-        if (saved != null) {
-          _selectedAddressId = saved.id;
-        } else if (currentUsable &&
+        if (place != null &&
+            place.hasPin &&
             (draft.preferCurrentLocation || place.pinCode == draft.pinCode)) {
           _currentSelected = true;
+        } else if (saved != null) {
+          _selectedAddressId = saved.id;
         }
       });
     } catch (_) {

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/auth_providers.dart';
 import '../theme/app_theme.dart';
+import '../widgets/citycalls_wordmark.dart';
 import 'profile_setup_screen.dart';
 import 'main_shell.dart';
 import '../providers/customer_providers.dart';
@@ -100,8 +101,8 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
             ),
             
             // --- Logo ---
-            Center(
-              child: Image.asset('assets/images/logo.png', height: 48, fit: BoxFit.contain),
+            const Center(
+              child: CityCallsWordmark(height: 48),
             ),
             const SizedBox(height: 32),
 
@@ -239,7 +240,7 @@ class _OtpVerifyScreenState extends ConsumerState<OtpVerifyScreen> {
       }
     }
 
-    final needsSetup = await ref.read(customerRepositoryProvider).getMyProfile().then(
+    final needsSetup = await ref.refresh(myProfileProvider.future).then(
           (customer) => customer.needsProfileSetup,
           onError: (_) => false,
         );

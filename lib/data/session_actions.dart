@@ -13,30 +13,47 @@ import '../providers/realtime_providers.dart';
 import '../providers/service_request_providers.dart';
 import '../screens/otp_request_screen.dart';
 
+bool _signingOut = false;
+
 Future<void> signOut(BuildContext context, {bool everywhere = false}) async {
+  if (_signingOut) return;
+  _signingOut = true;
   final container = ProviderScope.containerOf(context);
   final navigator = Navigator.of(context);
+  final client = container.read(apiClientProvider);
+  final generation = client.sessionGeneration;
 
-  await container
-      .read(pushNotificationServiceProvider)
-      .unregisterCurrentToken();
-  final auth = container.read(authRepositoryProvider);
-  if (everywhere) {
-    await auth.revokeAllSessions();
-    await container.read(apiClientProvider).clearTokens();
-  } else {
-    await auth.logout();
+  try {
+    await container
+        .read(pushNotificationServiceProvider)
+        .unregisterCurrentToken()
+        .timeout(const Duration(seconds: 2), onTimeout: () {});
+    if (generation != client.sessionGeneration) return;
+    final auth = container.read(authRepositoryProvider);
+    container.read(socketServiceProvider).disconnect();
+    if (everywhere) {
+      await auth.revokeAllSessions();
+      await container.read(apiClientProvider).clearTokens();
+    } else {
+      await auth.logout();
+    }
+
+    if (!navigator.mounted) return;
+    navigator.pushAndRemoveUntil(
+      PageRouteBuilder<void>(
+        pageBuilder: (_, __, ___) => const OtpRequestScreen(),
+        transitionDuration: Duration.zero,
+      ),
+      (route) => false,
+    );
+    resetSessionState(container);
+  } finally {
+    _signingOut = false;
   }
-  container.read(socketServiceProvider).disconnect();
-
-  navigator.pushAndRemoveUntil(
-    MaterialPageRoute(builder: (_) => const OtpRequestScreen()),
-    (route) => false,
-  );
-  resetSessionState(container);
 }
 
 void resetSessionState(ProviderContainer container) {
+  container.read(pushNotificationServiceProvider).stop();
   pendingShellTab.value = null;
   WidgetsBinding.instance.addPostFrameCallback((_) {
     container.invalidate(authProvider);
@@ -46,6 +63,7 @@ void resetSessionState(ProviderContainer container) {
     container.invalidate(favouritesProvider);
     container.invalidate(activeSessionsProvider);
     container.invalidate(customerProductsProvider);
+    container.invalidate(bookingBranchProvider);
     container.invalidate(myComplaintsProvider);
     container.invalidate(complaintDetailProvider);
     container.invalidate(myNotificationsProvider);

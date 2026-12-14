@@ -1,4 +1,7 @@
+import 'package:dio/dio.dart';
+
 import 'api_client.dart';
+import 'session_http.dart';
 import '../models/catalog_models.dart';
 import '../models/media_models.dart';
 
@@ -9,18 +12,68 @@ class CatalogRepository {
   final ApiTarget _client;
   CatalogRepository(this._client);
 
-  Future<List<ServiceCategory>> listCategories() async {
-    final res = await _client.dio.get('/masters/SERVICE_CATEGORY', queryParameters: {'active': true, 'limit': 100});
-    return (res.data['data'] as List).map((c) => ServiceCategory.fromJson(c as Map<String, dynamic>)).toList();
-  }
+  Future<List<ServiceCategory>> listCategories() =>
+      _listActive('/masters/SERVICE_CATEGORY', ServiceCategory.fromJson);
 
-  Future<List<Service>> listServices({String? categoryId}) async {
+  Future<List<ServiceCategory>> listProductTypes() =>
+      _listActive('/masters/PRODUCT_TYPE', ServiceCategory.fromJson);
+
+  Future<List<Service>> listServices({
+    String? categoryId,
+    bool allPages = false,
+    int limit = 100,
+  }) =>
+      _listActive(
+        '/services',
+        Service.fromJson,
+        filters: {if (categoryId != null) 'categoryId': categoryId},
+        allPages: allPages,
+        limit: limit,
+      );
+
+  Future<({List<Service> items, bool hasMore})> listCategoryPage(
+    String categoryId,
+    int page,
+  ) async {
+    const limit = 20;
     final res = await _client.dio.get('/services', queryParameters: {
       'active': true,
-      'limit': 100,
-      if (categoryId != null) 'categoryId': categoryId,
+      'categoryId': categoryId,
+      'limit': limit,
+      'page': page,
     });
-    return (res.data['data'] as List).map((s) => Service.fromJson(s as Map<String, dynamic>)).toList();
+    final rows = (res.data['data'] as List).cast<Map<String, dynamic>>();
+    final totalPages = (res.data['meta'] as Map?)?['totalPages'] as int? ?? page;
+    return (
+      items: rows.map(Service.fromJson).toList(),
+      hasMore: rows.isNotEmpty && page < totalPages,
+    );
+  }
+
+  Future<List<T>> _listActive<T>(
+    String path,
+    T Function(Map<String, dynamic>) fromJson, {
+    Map<String, dynamic> filters = const {},
+    bool allPages = true,
+    int limit = 100,
+  }) async {
+    final items = <String, T>{};
+    for (var page = 1;; page++) {
+      final res = await _client.dio.get(path, queryParameters: {
+        'active': true,
+        'limit': limit,
+        'page': page,
+        ...filters,
+      });
+      final rows = (res.data['data'] as List).cast<Map<String, dynamic>>();
+      for (final row in rows) {
+        items[row['_id'] as String] = fromJson(row);
+      }
+      final totalPages = (res.data['meta'] as Map?)?['totalPages'] as int? ?? 1;
+      if (!allPages || page >= totalPages || rows.isEmpty) {
+        return items.values.toList();
+      }
+    }
   }
 
   Future<Service> getService(String id) async {
@@ -37,12 +90,16 @@ class CatalogRepository {
   // uploads into (entityType: 'SERVICE') — no service-specific media endpoint
   // exists or is needed.
   Future<List<MediaFile>> getServiceMedia(String serviceId) async {
-    final res = await _client.dio.get('/files', queryParameters: {'entityType': 'SERVICE', 'entityId': serviceId});
+    final res = await _client.dio.get('/files',
+        queryParameters: {'entityType': 'SERVICE', 'entityId': serviceId},
+        options: Options(extra: {SessionHttp.backgroundMedia: true}));
     return (res.data['data'] as List).map((f) => MediaFile.fromJson(f as Map<String, dynamic>)).toList();
   }
 
   Future<List<MediaFile>> getMasterMedia(String masterId) async {
-    final res = await _client.dio.get('/files', queryParameters: {'entityType': 'MASTER', 'entityId': masterId});
+    final res = await _client.dio.get('/files',
+        queryParameters: {'entityType': 'MASTER', 'entityId': masterId},
+        options: Options(extra: {SessionHttp.backgroundMedia: true}));
     return (res.data['data'] as List).map((f) => MediaFile.fromJson(f as Map<String, dynamic>)).toList();
   }
 
@@ -59,10 +116,19 @@ class CatalogRepository {
 
   // Cloudinary originals are large; ask for a phone-sized, auto-format copy.
   // Local uploads are served as-is.
-  String _bannerImageUrl(String url) {
-    final resolved = _client.resolveUrl(url);
-    if (!resolved.contains('res.cloudinary.com')) return resolved;
-    return resolved.replaceFirst('/image/upload/', '/image/upload/w_1000,f_auto,q_auto/');
+  String _bannerImageUrl(String url) =>
+      _cloudinaryImageUrl(_client.resolveUrl(url), 'w_1000,f_auto,q_auto');
+
+  String resolveMediaThumbnailUrl(MediaFile file, {required int size}) {
+    return _cloudinaryImageUrl(
+      resolveMediaUrl(file),
+      'c_limit,w_$size,h_$size,f_auto,q_auto',
+    );
+  }
+
+  String _cloudinaryImageUrl(String url, String transformation) {
+    if (Uri.tryParse(url)?.host != 'res.cloudinary.com') return url;
+    return url.replaceFirst('/image/upload/', '/image/upload/$transformation/');
   }
 
   // Public contact details shown on Help & Support.
