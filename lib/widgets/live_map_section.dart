@@ -9,17 +9,18 @@ import '../models/realtime_models.dart';
 import '../providers/realtime_providers.dart';
 import '../theme/app_theme.dart';
 
-// CARTO Voyager tiles (OpenStreetMap data): the public
-// tile.openstreetmap.org server throttles app traffic, which left the map
-// blank. Override per build with --dart-define=MAP_TILE_URL=...
+// OpenStreetMap tiles, sent with the app's User-Agent as OSM's tile policy
+// asks. (CARTO's free basemaps now answer every tile with an "API KEY
+// REQUIRED" placeholder.) For high volume, use a paid or self-hosted source:
+// --dart-define=MAP_TILE_URL=...
 const _tileUrl = String.fromEnvironment(
   'MAP_TILE_URL',
   defaultValue:
-      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
 );
 const _attribution = String.fromEnvironment(
   'MAP_TILE_ATTRIBUTION',
-  defaultValue: '© OpenStreetMap · © CARTO',
+  defaultValue: '© OpenStreetMap contributors',
 );
 
 /// Live technician tracking on the booking screen (technician.location-
@@ -137,8 +138,7 @@ class _LiveMapSectionState extends ConsumerState<LiveMapSection> {
             children: [
               TileLayer(
                 urlTemplate: _tileUrl,
-                subdomains: const ['a', 'b', 'c', 'd'],
-                retinaMode: RetinaMode.isHighDensity(context),
+                maxNativeZoom: 19,
                 userAgentPackageName: 'com.citycalls.customer',
               ),
               MarkerLayer(
