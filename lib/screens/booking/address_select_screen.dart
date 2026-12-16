@@ -99,6 +99,8 @@ class _AddressSelectScreenState extends ConsumerState<AddressSelectScreen> {
       city: city,
       state: state,
       pinCode: place.pinCode,
+      lat: place.latitude,
+      lng: place.longitude,
     ));
   }
 

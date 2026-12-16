@@ -138,6 +138,8 @@ class _InviteEditorState extends ConsumerState<_InviteEditor> {
   );
   bool _saving = false;
   String? _error;
+  // Refreshed after a 409 so the next tap uses the current visit version.
+  late String? _visitVersion = widget.info['visitVersion'] as String?;
 
   @override
   void dispose() {
@@ -163,7 +165,7 @@ class _InviteEditorState extends ConsumerState<_InviteEditor> {
         await dio.put(
           path,
           data: {
-            'visitVersion': widget.info['visitVersion'],
+            'visitVersion': _visitVersion,
             'society': _society.text.trim(),
             'tower': _tower.text.trim(),
             'flat': _flat.text.trim(),
@@ -177,6 +179,24 @@ class _InviteEditorState extends ConsumerState<_InviteEditor> {
       final body = error.response?.data;
       if (error.response?.statusCode == 409) {
         ref.invalidate(gateInviteProvider(widget.requestId));
+        try {
+          final latest =
+              await ref.read(gateInviteProvider(widget.requestId).future);
+          if (!mounted) return;
+          if (latest['eligible'] != true) {
+            setState(() => _error =
+                'This visit can no longer take a gate invite. Check the booking.');
+            return;
+          }
+          _visitVersion = latest['visitVersion'] as String?;
+          setState(() => _error =
+              'The visit was updated. Check the details and tap Share code again.');
+        } catch (_) {
+          if (mounted) {
+            setState(() => _error = 'Could not refresh the visit. Try again.');
+          }
+        }
+        return;
       }
       setState(
         () => _error = body is Map && body['message'] is String

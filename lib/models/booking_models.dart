@@ -39,6 +39,10 @@ class AddressDraft {
   final String city;
   final String state;
   final String pinCode;
+  // Map pin, when the address came from the phone's location: lets the
+  // technician navigate and the API alert you when they are close.
+  final double? lat;
+  final double? lng;
 
   AddressDraft({
     this.label,
@@ -48,6 +52,8 @@ class AddressDraft {
     required this.city,
     required this.state,
     required this.pinCode,
+    this.lat,
+    this.lng,
   });
 
   Map<String, dynamic> toAddressSnapshotJson() => {
@@ -58,6 +64,7 @@ class AddressDraft {
     'state': state,
     'pinCode': pinCode,
     'country': 'India',
+    if (lat != null && lng != null) 'geo': {'lat': lat, 'lng': lng},
   };
 
   Map<String, dynamic> toAddAddressJson() => {

@@ -11,6 +11,8 @@ class ServiceRequestRealtimeEvent {
   final double? lat;
   final double? lng;
   final DateTime? at;
+  // Straight-line metres to the booking's map pin (null when it has none).
+  final int? distanceMeters;
 
   ServiceRequestRealtimeEvent._({
     required this.type,
@@ -19,6 +21,7 @@ class ServiceRequestRealtimeEvent {
     this.lat,
     this.lng,
     this.at,
+    this.distanceMeters,
   });
 
   factory ServiceRequestRealtimeEvent.statusChanged(Map<String, dynamic> json) {
@@ -43,6 +46,7 @@ class ServiceRequestRealtimeEvent {
       lat: (geo?['lat'] as num?)?.toDouble(),
       lng: (geo?['lng'] as num?)?.toDouble(),
       at: json['at'] != null ? DateTime.tryParse(json['at'] as String) : null,
+      distanceMeters: (json['distanceMeters'] as num?)?.round(),
     );
   }
 }
