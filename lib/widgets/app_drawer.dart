@@ -6,7 +6,8 @@ import '../screens/profile_screen.dart';
 import '../screens/support_screen.dart';
 import '../screens/favourites_screen.dart';
 import 'profile_avatar.dart';
-import '../screens/service_browse_screen.dart';
+import '../storefront/store_defaults.dart';
+import '../storefront/store_providers.dart';
 import '../app_navigator.dart';
 import 'citycalls_wordmark.dart';
 
@@ -31,6 +32,12 @@ class AppDrawer extends ConsumerWidget {
   void _goToTab(BuildContext context, int tab) {
     Navigator.of(context).pop();
     pendingShellTab.value = tab;
+  }
+
+  // Close the drawer and open a Home top tab (ClapPro / HiGlow).
+  void _goToStoreTab(BuildContext context, WidgetRef ref, String tabId) {
+    ref.read(selectedStoreTabProvider.notifier).state = tabId;
+    _goToTab(context, ShellTab.home);
   }
 
   @override
@@ -90,22 +97,21 @@ class AppDrawer extends ConsumerWidget {
                     icon: Icons.grid_view_rounded,
                     title: 'All Categories',
                     subtitle: 'Browse every service we offer',
-                    onTap: () => _open(context,
-                        const ServiceBrowseScreen(title: 'All Categories')),
-                  ),
-                  _MenuListItem(
-                    icon: Icons.content_cut_rounded,
-                    title: 'Salon at Home',
-                    subtitle: 'Beauty & grooming services',
-                    iconColor: const Color(0xFFD4AF37),
-                    onTap: () => _goToTab(context, ShellTab.salon),
+                    onTap: () => _goToTab(context, ShellTab.categories),
                   ),
                   _MenuListItem(
                     icon: Icons.bolt_rounded,
-                    title: 'HelpNow',
-                    subtitle: 'Quick help for everyday chores',
+                    title: 'ClapPro',
+                    subtitle: 'Trusted helpers by the hour',
                     iconColor: const Color(0xFFFCC423),
-                    onTap: () => _goToTab(context, ShellTab.helpNow),
+                    onTap: () => _goToStoreTab(context, ref, StoreBrands.clapPro),
+                  ),
+                  _MenuListItem(
+                    icon: Icons.auto_awesome_rounded,
+                    title: 'HiGlow',
+                    subtitle: 'Salon & beauty at home',
+                    iconColor: const Color(0xFFD4AF37),
+                    onTap: () => _goToStoreTab(context, ref, StoreBrands.hiGlow),
                   ),
                 ]),
                 const SizedBox(height: 10),

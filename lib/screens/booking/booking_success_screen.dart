@@ -3,10 +3,14 @@ import 'package:flutter/services.dart';
 import '../main_shell.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/service_request_providers.dart';
+import '../../storefront/pricing.dart';
 
 class BookingSuccessScreen extends ConsumerWidget {
   final String requestNumber;
-  const BookingSuccessScreen({super.key, required this.requestNumber});
+
+  /// Set when the booking was paid online while booking.
+  final double? paidOnline;
+  const BookingSuccessScreen({super.key, required this.requestNumber, this.paidOnline});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -114,6 +118,27 @@ class BookingSuccessScreen extends ConsumerWidget {
                             textAlign: TextAlign.center,
                             style: const TextStyle(color: Colors.black54, fontSize: 15, height: 1.4),
                           ),
+                          if (paidOnline != null) ...[
+                            const SizedBox(height: 16),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF16A34A).withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(30),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.verified_rounded, color: Color(0xFF16A34A), size: 18),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Paid ${formatRupees(paidOnline!)} online',
+                                    style: const TextStyle(color: Color(0xFF166534), fontWeight: FontWeight.w800, fontSize: 13.5),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 32),
                           
                           // --- Request ID Card ---

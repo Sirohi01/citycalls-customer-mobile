@@ -155,13 +155,40 @@ class BookingRepository {
       data: {
         'serviceId': draft.serviceId,
         'addressSnapshot': draft.address!.toAddressSnapshotJson(),
-        'hours': draft.hours,
-        'helpers': draft.helpers,
+        ...draft.choiceJson(),
       },
     );
     return Map<String, dynamic>.from(res.data['data'] as Map);
   }
 
+  Map<String, dynamic> _bookingBody(
+    BookingDraft draft,
+    String customerId, {
+    double? expectedTotal,
+    String? bookingAttemptId,
+    String? paymentMode,
+  }) =>
+      {
+        if (bookingAttemptId != null) 'bookingAttemptId': bookingAttemptId,
+        ...draft.choiceJson(),
+        'expectedTotal': expectedTotal ?? draft.total,
+        'customerId': customerId,
+        if (draft.customerProductIds.isNotEmpty)
+          'customerProductIds': draft.customerProductIds,
+        'addressSnapshot': draft.address!.toAddressSnapshotJson(),
+        'serviceId': draft.serviceId,
+        'symptoms': draft.symptoms,
+        if (draft.notes != null && draft.notes!.isNotEmpty)
+          'notes': draft.notes,
+        'images': draft.imageUrls,
+        'source': 'CUSTOMER_APP',
+        if (paymentMode != null) 'paymentMode': paymentMode,
+        if (draft.scheduledDate != null)
+          'scheduledDate': '${draft.scheduledDate!.toIso8601String()}+05:30',
+        if (draft.scheduledSlot != null) 'scheduledSlot': draft.scheduledSlot,
+      };
+
+  /// Pay after service (and every appliance repair).
   Future<Map<String, dynamic>> createServiceRequest(
     BookingDraft draft,
     String customerId, {
@@ -170,26 +197,52 @@ class BookingRepository {
   }) async {
     final res = await _client.dio.post(
       '/service-requests',
-      data: {
-        if (bookingAttemptId != null) 'bookingAttemptId': bookingAttemptId,
-        'hours': draft.hours,
-        'helpers': draft.helpers,
-        'expectedTotal': expectedTotal ?? draft.total,
-        'customerId': customerId,
-        if (draft.customerProductId != null)
-          'customerProductId': draft.customerProductId,
-        'addressSnapshot': draft.address!.toAddressSnapshotJson(),
-        'serviceId': draft.serviceId,
-        'symptoms': draft.symptoms,
-        if (draft.notes != null && draft.notes!.isNotEmpty)
-          'notes': draft.notes,
-        'images': draft.imageUrls,
-        'source': 'CUSTOMER_APP',
-        if (draft.scheduledDate != null)
-          'scheduledDate': '${draft.scheduledDate!.toIso8601String()}+05:30',
-        if (draft.scheduledSlot != null) 'scheduledSlot': draft.scheduledSlot,
-      },
+      data: _bookingBody(draft, customerId,
+          expectedTotal: expectedTotal,
+          bookingAttemptId: bookingAttemptId,
+          paymentMode: draft.prepayable ? 'AFTER_SERVICE' : null),
     );
     return res.data['data'] as Map<String, dynamic>;
+  }
+
+  /// Pay now: the server re-prices the booking and opens a Razorpay order.
+  /// The booking is created only after the payment is verified.
+  Future<BookingCheckout> startCheckout(
+    BookingDraft draft,
+    String customerId, {
+    required double expectedTotal,
+    required String bookingAttemptId,
+  }) async {
+    final res = await _client.dio.post(
+      '/service-requests/checkout',
+      data: _bookingBody(draft, customerId,
+          expectedTotal: expectedTotal,
+          bookingAttemptId: bookingAttemptId,
+          paymentMode: 'ONLINE'),
+    );
+    return BookingCheckout.fromJson(
+        Map<String, dynamic>.from(res.data['data'] as Map));
+  }
+
+  Future<BookingCheckout> confirmCheckout({
+    required String orderId,
+    required String paymentId,
+    required String signature,
+  }) async {
+    final res = await _client.dio.post(
+      '/service-requests/checkout/confirm',
+      data: {'orderId': orderId, 'paymentId': paymentId, 'signature': signature},
+    );
+    return BookingCheckout.fromJson(
+        Map<String, dynamic>.from(res.data['data'] as Map),
+        orderId: orderId);
+  }
+
+  /// After a lost connection or a closed payment sheet: did it go through?
+  Future<BookingCheckout> checkoutStatus(String orderId) async {
+    final res = await _client.dio.get('/service-requests/checkout/$orderId');
+    return BookingCheckout.fromJson(
+        Map<String, dynamic>.from(res.data['data'] as Map),
+        orderId: orderId);
   }
 }

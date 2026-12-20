@@ -100,7 +100,9 @@ void main() {
     );
     quote.complete({'total': 399});
     await tester.pumpAndSettle();
-    expect(find.text('₹399.00'), findsOneWidget);
+    expect(find.text('₹399'), findsWidgets);
+    expect(find.text('Pay ₹399 & book'), findsOneWidget);
+    expect(find.text('Visiting charge'), findsOneWidget);
     expect(find.text('Booked hours'), findsNothing);
     expect(
       tester

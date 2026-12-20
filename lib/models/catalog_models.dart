@@ -21,22 +21,67 @@ class ServiceCategory {
   }
 }
 
+/// An admin-set variant with its own fixed price, e.g. pest control for a
+/// "2 BHK" flat.
+class PriceOption {
+  final String key;
+  final String label;
+  final double price;
+  final double? mrp;
+
+  const PriceOption({required this.key, required this.label, required this.price, this.mrp});
+
+  static PriceOption? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final key = json['key'] as String?;
+    final price = (json['price'] as num?)?.toDouble() ?? 0;
+    if (key == null || price <= 0) return null;
+    final mrp = (json['mrp'] as num?)?.toDouble();
+    return PriceOption(
+      key: key,
+      label: json['label'] as String? ?? key,
+      price: price,
+      mrp: mrp != null && mrp > price ? mrp : null,
+    );
+  }
+}
+
 class ServicePricing {
   final String mode;
   final double hourlyRate;
   final double basePrice;
+
+  /// Old records only; no booking adds a visiting charge any more.
   final double visitingCharge;
+
+  /// Appliance repairs: the service charge per appliance.
   final double inspectionCharge;
+
+  /// List price before discount (struck through next to the real price).
+  final double? mrp;
+
+  /// Variants with their own price (BHK sizes…); one must be picked to book.
+  final List<PriceOption> options;
 
   ServicePricing({
     this.mode = 'FIXED',
     this.hourlyRate = 0,
     required this.basePrice,
-    required this.visitingCharge,
+    this.visitingCharge = 0,
     required this.inspectionCharge,
+    this.mrp,
+    this.options = const [],
   });
 
+  /// Appliance repairs: what each appliance costs before any parts.
+  double get serviceCharge => inspectionCharge > 0 ? inspectionCharge : basePrice;
+
+  PriceOption? option(String? key) =>
+      key == null ? null : options.where((o) => o.key == key).firstOrNull;
+
   factory ServicePricing.fromJson(Map<String, dynamic> json) {
+    final mrp = (json['mrp'] as num?)?.toDouble() ??
+        (json['compareAtPrice'] as num?)?.toDouble();
     return ServicePricing(
       mode: json['mode'] as String? ?? 'FIXED',
       hourlyRate:
@@ -46,6 +91,11 @@ class ServicePricing {
       basePrice: (json['basePrice'] as num?)?.toDouble() ?? 0,
       visitingCharge: (json['visitingCharge'] as num?)?.toDouble() ?? 0,
       inspectionCharge: (json['inspectionCharge'] as num?)?.toDouble() ?? 0,
+      mrp: mrp != null && mrp > 0 ? mrp : null,
+      options: (json['options'] as List? ?? const [])
+          .map(PriceOption.fromJson)
+          .whereType<PriceOption>()
+          .toList(),
     );
   }
 }

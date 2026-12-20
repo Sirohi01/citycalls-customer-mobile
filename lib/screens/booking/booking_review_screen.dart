@@ -3,11 +3,16 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 import '../../models/booking_models.dart';
 import '../../providers/booking_providers.dart';
 import '../../providers/customer_providers.dart';
 import '../../providers/service_request_providers.dart';
+import '../../storefront/pricing.dart';
+import '../../storefront/store_layout.dart' show CheckoutOptions;
+import '../../storefront/store_providers.dart';
+import '../main_shell.dart';
 import 'booking_review_editor.dart';
 import 'booking_success_screen.dart';
 
@@ -21,8 +26,15 @@ class BookingReviewScreen extends ConsumerStatefulWidget {
       _BookingReviewScreenState();
 }
 
-class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
+class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
+    with WidgetsBindingObserver {
   Map<String, dynamic>? _quote;
+
+  // Pay now (Razorpay) or after the service — only for fixed prices.
+  bool? _payNowChoice;
+  Razorpay? _razorpay;
+  String? _pendingOrderId;
+  bool _checkingPayment = false;
   bool _pricingLoading = true;
   int _quoteVersion = 0;
   late BookingDraft _draft;
@@ -55,8 +67,220 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _draft = widget.draft;
     _loadQuote();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _razorpay?.clear();
+    super.dispose();
+  }
+
+  // Back from a UPI app: the payment callback may never arrive, so ask.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || _pendingOrderId == null) return;
+    final orderId = _pendingOrderId!;
+    Future<void>.delayed(const Duration(seconds: 2), () {
+      if (mounted && !_finished && _pendingOrderId == orderId) {
+        _checkPayment(orderId);
+      }
+    });
+  }
+
+  /// Whether this booking will be paid online now, per the admin's options.
+  bool _payNow(CheckoutOptions options) {
+    if (!_draft.prepayable) return false;
+    if (!options.payAfterService) return true;
+    if (!options.onlinePayment) return false;
+    return _payNowChoice ?? true;
+  }
+
+  double get _quotedTotal => (_quote!['total'] as num).toDouble();
+
+  bool _finished = false;
+
+  void _goToSuccess(String number, {double? paid}) {
+    if (_finished) return;
+    _finished = true;
+    _pendingOrderId = null;
+    ref.invalidate(myServiceRequestsProvider);
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(
+        builder: (_) =>
+            BookingSuccessScreen(requestNumber: number, paidOnline: paid),
+      ),
+      (route) => false,
+    );
+  }
+
+  Future<void> _showPaidForReview(String? message) async {
+    if (_finished) return;
+    _finished = true;
+    _pendingOrderId = null;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(
+          Icons.verified_rounded,
+          color: Color(0xFF16A34A),
+          size: 40,
+        ),
+        title: const Text('Payment received'),
+        content: Text(
+          message ?? 'Our team will confirm your booking shortly — please do not pay again.',
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    ref.invalidate(myServiceRequestsProvider);
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const MainShell()),
+      (route) => false,
+    );
+  }
+
+  /// The order's outcome after a closed sheet or an app switch.
+  Future<void> _checkPayment(String orderId) async {
+    if (_checkingPayment) return;
+    _checkingPayment = true;
+    try {
+      final result = await ref
+          .read(bookingRepositoryProvider)
+          .checkoutStatus(orderId);
+      if (!mounted) return;
+      if (result.booked) {
+        _pendingOrderId = null;
+        _goToSuccess(result.number ?? '', paid: _quotedTotal);
+      } else if (result.inReview) {
+        await _showPaidForReview(result.message);
+      }
+    } catch (_) {
+      // Still unknown; the server also reconciles on its own.
+    } finally {
+      _checkingPayment = false;
+    }
+  }
+
+  Future<void> _onPaid(PaymentSuccessResponse response) async {
+    final orderId = response.orderId ?? _pendingOrderId ?? '';
+    try {
+      final result = await ref
+          .read(bookingRepositoryProvider)
+          .confirmCheckout(
+            orderId: orderId,
+            paymentId: response.paymentId ?? '',
+            signature: response.signature ?? '',
+          );
+      if (!mounted) return;
+      if (result.booked) {
+        _pendingOrderId = null;
+        _goToSuccess(result.number ?? '', paid: _quotedTotal);
+      } else if (result.inReview) {
+        await _showPaidForReview(result.message);
+      } else {
+        setState(() {
+          _submitting = false;
+          _error = 'Payment is being verified. Please wait a moment — do not pay again.';
+        });
+        await Future<void>.delayed(const Duration(seconds: 3));
+        if (mounted) await _checkPayment(orderId);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _error = 'We could not confirm the payment yet. Checking again — do not pay twice.';
+      });
+      await _checkPayment(orderId);
+    }
+  }
+
+  /// Pay now: the server prices the booking and opens a Razorpay order; the
+  /// booking is created once the payment is verified.
+  Future<void> _payAndBook() async {
+    if (_submitting || _pricingLoading || _quote == null || _slotNeedsReview) {
+      return;
+    }
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      final profile = await ref.read(myProfileProvider.future);
+      final checkout = await ref
+          .read(bookingRepositoryProvider)
+          .startCheckout(
+            _draft,
+            profile.id,
+            expectedTotal: _quotedTotal,
+            bookingAttemptId: _attemptId ??= _newAttemptId(),
+          );
+      if (!mounted) return;
+      if (checkout.booked) {
+        _goToSuccess(checkout.number ?? '', paid: _quotedTotal);
+        return;
+      }
+      _pendingOrderId = checkout.orderId;
+      _razorpay?.clear();
+      _razorpay = Razorpay()
+        ..on(Razorpay.EVENT_PAYMENT_SUCCESS, _onPaid)
+        ..on(Razorpay.EVENT_PAYMENT_ERROR, (PaymentFailureResponse response) {
+          if (!mounted) return;
+          setState(() {
+            _submitting = false;
+            _error = response.code == Razorpay.PAYMENT_CANCELLED
+                ? 'Payment cancelled. Your slot is not booked yet.'
+                : response.message ?? 'Payment did not go through. You were not charged twice — try again.';
+          });
+        })
+        ..on(Razorpay.EVENT_EXTERNAL_WALLET, (ExternalWalletResponse response) {
+          if (!mounted) return;
+          setState(() {
+            _submitting = false;
+            _error =
+                'Finish the payment in ${response.walletName ?? 'your wallet'}; we will confirm it here.';
+          });
+        });
+      _razorpay!.open({
+        'key': checkout.keyId,
+        'order_id': checkout.orderId,
+        'amount': checkout.amountPaise,
+        'currency': 'INR',
+        'name': 'CityCalls',
+        'description': checkout.description ?? _draft.serviceName,
+        'prefill': {
+          if (profile.mobile != null) 'contact': profile.mobile,
+          if (profile.email != null) 'email': profile.email,
+          'name': profile.name,
+        },
+        'theme': {'color': '#16A34A'},
+        'retry': {'enabled': true, 'max_count': 2},
+      });
+    } on DioException catch (error) {
+      if (!mounted) return;
+      await _handleBookingError(error);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = 'Could not open online payment. Please try again.',
+        );
+      }
+    } finally {
+      if (mounted && _pendingOrderId == null) {
+        setState(() => _submitting = false);
+      }
+    }
   }
 
   bool _submitting = false;
@@ -113,63 +337,11 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
             expectedTotal: (_quote!['total'] as num).toDouble(),
             bookingAttemptId: _attemptId ??= _newAttemptId(),
           );
-      ref.invalidate(myServiceRequestsProvider);
       if (!mounted) return;
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(
-          builder: (_) =>
-              BookingSuccessScreen(requestNumber: result['number'] as String),
-        ),
-        (route) => false,
-      );
+      _goToSuccess(result['number'] as String);
     } on DioException catch (error) {
       if (!mounted) return;
-      final body = error.response?.data;
-      final details = body is Map ? body['errors'] : null;
-      final code = details is List && details.isNotEmpty && details.first is Map
-          ? (details.first as Map)['code']
-          : null;
-      setState(
-        () => _retryConfirmation =
-            error.response == null || (error.response?.statusCode ?? 0) >= 500,
-      );
-      if (code == 'PRICE_CHANGED') {
-        await _loadQuote();
-        if (mounted && _quote != null) {
-          setState(
-            () => _error =
-                'The price changed. Review the new total and confirm again.',
-          );
-        }
-      } else if (const {
-        'SLOT_FULL',
-        'SLOT_PAST',
-        'SLOT_OUTSIDE_HOURS',
-        'SLOT_DAY_CLOSED',
-        'INVALID_SLOT',
-        'PAST_DATE',
-      }.contains(code)) {
-        setState(() {
-          _submitting = false;
-          _slotNeedsReview = true;
-        });
-        await _edit(
-          code == 'PAST_DATE' || code == 'SLOT_DAY_CLOSED'
-              ? BookingReviewField.date
-              : BookingReviewField.time,
-        );
-        if (mounted && _slotNeedsReview) {
-          setState(
-            () => _error = 'Choose an available appointment time to continue.',
-          );
-        }
-      } else {
-        setState(
-          () => _error = body is Map && body['message'] is String
-              ? body['message'] as String
-              : 'Booking confirmation is pending. Retry to check the same booking.',
-        );
-      }
+      await _handleBookingError(error);
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -183,10 +355,61 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
     }
   }
 
+  Future<void> _handleBookingError(DioException error) async {
+    final body = error.response?.data;
+    final details = body is Map ? body['errors'] : null;
+    final code = details is List && details.isNotEmpty && details.first is Map
+        ? (details.first as Map)['code']
+        : null;
+    setState(
+      () => _retryConfirmation =
+          error.response == null || (error.response?.statusCode ?? 0) >= 500,
+    );
+    if (code == 'PRICE_CHANGED') {
+      await _loadQuote();
+      if (mounted && _quote != null) {
+        setState(
+          () => _error =
+              'The price changed. Review the new total and confirm again.',
+        );
+      }
+    } else if (const {
+      'SLOT_FULL',
+      'SLOT_PAST',
+      'SLOT_OUTSIDE_HOURS',
+      'SLOT_DAY_CLOSED',
+      'INVALID_SLOT',
+      'PAST_DATE',
+    }.contains(code)) {
+      setState(() {
+        _submitting = false;
+        _slotNeedsReview = true;
+      });
+      await _edit(
+        code == 'PAST_DATE' || code == 'SLOT_DAY_CLOSED'
+            ? BookingReviewField.date
+            : BookingReviewField.time,
+      );
+      if (mounted && _slotNeedsReview) {
+        setState(
+          () => _error = 'Choose an available appointment time to continue.',
+        );
+      }
+    } else {
+      setState(
+        () => _error = body is Map && body['message'] is String
+            ? body['message'] as String
+            : 'Booking confirmation is pending. Retry to check the same booking.',
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final draft = _draft;
     final address = draft.address!;
+    final checkout = ref.watch(checkoutOptionsProvider);
+    final payNow = _payNow(checkout) && _quote != null;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF6F7F9),
@@ -329,57 +552,18 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                                 context,
                                 Icons.build_outlined,
                                 'Service',
-                                draft.serviceName,
+                                [
+                                  draft.serviceName,
+                                  if (draft.optionLabel != null)
+                                    draft.optionLabel!,
+                                  if (draft.pricingMode == 'ESTIMATE' &&
+                                      draft.quantity > 1)
+                                    '${draft.quantity} ${draft.applianceLabel ?? 'appliances'}',
+                                ].join(' · '),
                               ),
-                              if (draft.pricingMode == 'HOURLY') ...[
-                                _section(
-                                  context,
-                                  Icons.schedule,
-                                  'Hourly plan',
-                                  '₹${((_quote?["unitPrice"] as num?)?.toDouble() ?? draft.unitPrice).toStringAsFixed(2)} × ${draft.hours} hours × ${draft.helpers} helpers',
-                                ),
-                              ],
-                              if (draft.visitingCharge > 0)
-                                _section(
-                                  context,
-                                  Icons.home,
-                                  'Visiting charge',
-                                  '₹${draft.visitingCharge.toStringAsFixed(2)}',
-                                ),
-                              if (_quote?['taxBreakup'] is Map)
-                                _section(
-                                  context,
-                                  Icons.receipt_outlined,
-                                  'GST included in total',
-                                  '₹${((_quote!['taxBreakup'] as Map).values.whereType<num>().fold<double>(0, (sum, value) => sum + value.toDouble())).toStringAsFixed(2)}',
-                                ),
-                              _section(
-                                context,
-                                Icons.currency_rupee,
-                                draft.pricingMode == 'ESTIMATE'
-                                    ? 'Visit / inspection amount'
-                                    : 'Agreed booking total',
-                                _pricingLoading
-                                    ? 'Calculating…'
-                                    : _quote == null
-                                    ? 'Price unavailable'
-                                    : '₹${(_quote!['total'] as num).toStringAsFixed(2)}',
-                              ),
-                              if (draft.pricingMode == 'ESTIMATE')
-                                const Padding(
-                                  padding: EdgeInsets.all(12),
-                                  child: Text(
-                                    'Repair charges will be shared after inspection and need your approval.',
-                                  ),
-                                ),
-                              if (draft.pricingMode == 'HOURLY')
-                                const Padding(
-                                  padding: EdgeInsets.all(12),
-                                  child: Text(
-                                    'This price covers the booked hours and helpers. Extra work needs a separate approved estimate.',
-                                  ),
-                                ),
-
+                              _billCard(draft),
+                              if (draft.prepayable && _quote != null)
+                                _paymentChoice(checkout),
                               _section(
                                 context,
                                 Icons.location_on,
@@ -402,17 +586,20 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                                     ? null
                                     : () => _edit(BookingReviewField.address),
                               ),
-                              _section(
-                                context,
-                                Icons.report_gmailerrorred_outlined,
-                                'Symptoms',
-                                draft.symptoms.isEmpty
-                                    ? 'None selected'
-                                    : draft.symptoms.join(', '),
-                                onEdit: _submitting || _retryConfirmation
-                                    ? null
-                                    : () => _edit(BookingReviewField.symptoms),
-                              ),
+                              if (draft.hasProductStep ||
+                                  draft.symptoms.isNotEmpty)
+                                _section(
+                                  context,
+                                  Icons.report_gmailerrorred_outlined,
+                                  'Symptoms',
+                                  draft.symptoms.isEmpty
+                                      ? 'None selected'
+                                      : draft.symptoms.join(', '),
+                                  onEdit: _submitting || _retryConfirmation
+                                      ? null
+                                      : () =>
+                                            _edit(BookingReviewField.symptoms),
+                                ),
                               _section(
                                 context,
                                 Icons.notes_outlined,
@@ -424,15 +611,17 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                                     ? null
                                     : () => _edit(BookingReviewField.notes),
                               ),
-                              _section(
-                                context,
-                                Icons.photo_library_outlined,
-                                'Photos attached',
-                                '${draft.imageUrls.length} photo(s)',
-                                onEdit: _submitting || _retryConfirmation
-                                    ? null
-                                    : () => _edit(BookingReviewField.photos),
-                              ),
+                              if (draft.hasPhotoStep ||
+                                  draft.imageUrls.isNotEmpty)
+                                _section(
+                                  context,
+                                  Icons.photo_library_outlined,
+                                  'Photos attached',
+                                  '${draft.imageUrls.length} photo(s)',
+                                  onEdit: _submitting || _retryConfirmation
+                                      ? null
+                                      : () => _edit(BookingReviewField.photos),
+                                ),
                               _section(
                                 context,
                                 Icons.calendar_today_outlined,
@@ -494,6 +683,8 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                                     _quote == null ||
                                     _slotNeedsReview
                                 ? null
+                                : payNow
+                                ? _payAndBook
                                 : _confirm,
                             icon: _submitting
                                 ? const SizedBox(
@@ -504,15 +695,21 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
                                       color: Colors.white,
                                     ),
                                   )
-                                : const Icon(
-                                    Icons.check_circle_outline,
+                                : Icon(
+                                    payNow
+                                        ? Icons.lock_outline_rounded
+                                        : Icons.check_circle_outline,
                                     size: 20,
                                   ),
                             label: Text(
                               _submitting
-                                  ? 'Submitting...'
+                                  ? (payNow
+                                        ? 'Opening payment...'
+                                        : 'Submitting...')
                                   : _retryConfirmation
                                   ? 'Retry confirmation'
+                                  : payNow
+                                  ? 'Pay ${formatRupees(_quotedTotal)} & book'
                                   : 'Confirm Booking',
                               style: const TextStyle(
                                 fontSize: 16,
@@ -528,6 +725,315 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen> {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  /// Blinkit-style bill: what is booked, GST, round-off and the total to pay.
+  Widget _billCard(BookingDraft draft) {
+    final quote = _quote;
+    const muted = Color(0xFF64748B);
+    const green = Color(0xFF16A34A);
+    final items = quote?['items'] is List
+        ? (quote!['items'] as List).whereType<Map>().toList()
+        : const <Map>[];
+    final tax = quote?['taxBreakup'] is Map
+        ? (quote!['taxBreakup'] as Map).values.whereType<num>().fold<double>(
+            0,
+            (sum, value) => sum + value.toDouble(),
+          )
+        : 0.0;
+    final roundOff = (quote?['roundOff'] as num?)?.toDouble() ?? 0;
+    final unit = (quote?['unitPrice'] as num?)?.toDouble() ?? draft.unitPrice;
+
+    Widget row(
+      String label,
+      String value, {
+      bool strong = false,
+      Color? color,
+      String? note,
+    }) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: strong ? 15 : 13,
+                    fontWeight: strong ? FontWeight.w800 : FontWeight.w500,
+                    color: strong ? Colors.black87 : const Color(0xFF334155),
+                  ),
+                ),
+                if (note != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      note,
+                      style: const TextStyle(fontSize: 11, color: muted),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: strong ? 16 : 13,
+              fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
+              color: color ?? Colors.black87,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final lines = <Widget>[];
+    if (draft.pricingMode == 'HOURLY') {
+      lines.add(
+        row(
+          'Hourly plan',
+          formatRupees(
+            (quote?['subtotal'] as num?)?.toDouble() ??
+                unit * draft.hours * draft.helpers,
+          ),
+          note:
+              '${formatRupees(unit)} × ${draft.hours} hours × ${draft.helpers} '
+              '${draft.helpers == 1 ? 'helper' : 'helpers'}',
+        ),
+      );
+    } else if (items.isNotEmpty) {
+      for (final item in items) {
+        final qty = (item['qty'] as num?)?.toInt() ?? 1;
+        final price = (item['unitPrice'] as num?)?.toDouble() ?? 0;
+        final lineTotal =
+            (item['lineTotal'] as num?)?.toDouble() ?? price * qty;
+        lines.add(
+          row(
+            draft.pricingMode == 'ESTIMATE'
+                ? 'Service charge'
+                : [draft.serviceName, ?draft.optionLabel].join(' · '),
+            formatRupees(lineTotal),
+            note: qty > 1 ? '$qty × ${formatRupees(price)}' : null,
+          ),
+        );
+      }
+    } else if (quote != null) {
+      lines.add(
+        row(
+          draft.pricingMode == 'ESTIMATE'
+              ? 'Service charge${draft.quantity > 1 ? ' × ${draft.quantity}' : ''}'
+              : draft.optionLabel ?? draft.serviceName,
+          formatRupees(
+            ((quote['subtotal'] ?? quote['total']) as num).toDouble(),
+          ),
+        ),
+      );
+    }
+    if (tax > 0) {
+      final split = quote!['taxBreakup'] as Map;
+      final igst = ((split['igst'] as num?) ?? 0) > 0;
+      lines.add(
+        row(
+          'GST',
+          '+${formatRupees(tax)}',
+          note: igst ? 'IGST' : 'CGST + SGST',
+        ),
+      );
+    }
+    if (roundOff.abs() >= 0.01) {
+      lines.add(
+        row('Round off', '${roundOff > 0 ? '+' : ''}${formatRupees(roundOff)}'),
+      );
+    }
+    lines.add(row('Visiting charge', 'FREE', color: green));
+
+    final totalText = _pricingLoading
+        ? 'Calculating…'
+        : quote == null
+        ? 'Price unavailable'
+        : formatRupees((quote['total'] as num).toDouble());
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.receipt_long_rounded, size: 18, color: green),
+              SizedBox(width: 8),
+              Text(
+                'Bill details',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (_pricingLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: LinearProgressIndicator(minHeight: 3, color: green),
+            )
+          else
+            ...lines,
+          const Divider(height: 18),
+          row(
+            draft.pricingMode == 'ESTIMATE' ? 'To pay after service' : 'To pay',
+            totalText,
+            strong: true,
+          ),
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0FDF4),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.verified_outlined, size: 16, color: green),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    switch (draft.pricingMode) {
+                      'ESTIMATE' => 'Service charge only. If parts are needed, the technician shares the price first — nothing is added without your approval.',
+                      'HOURLY' => 'Covers the booked hours and helpers. Extra work needs a separate approved estimate.',
+                      _ =>
+                        'Fixed price · no visiting charge · no hidden costs.',
+                    },
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: Color(0xFF166534),
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Pay now with Razorpay or after the service, as the admin allows.
+  Widget _paymentChoice(CheckoutOptions options) {
+    final payNow = _payNow(options);
+    final both = options.onlinePayment && options.payAfterService;
+    Widget tile({
+      required bool selected,
+      required IconData icon,
+      required String title,
+      required String subtitle,
+      VoidCallback? onTap,
+    }) => InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFF0FDF4) : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? const Color(0xFF16A34A) : Colors.grey.shade200,
+            width: selected ? 1.6 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: const Color(0xFF16A34A), size: 22),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (both)
+              Icon(
+                selected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_off_rounded,
+                color: selected
+                    ? const Color(0xFF16A34A)
+                    : Colors.grey.shade400,
+              ),
+          ],
+        ),
+      ),
+    );
+
+    final locked = _submitting || _pendingOrderId != null;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(2, 4, 2, 8),
+            child: Text(
+              'Payment',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+            ),
+          ),
+          if (options.onlinePayment)
+            tile(
+              selected: payNow,
+              icon: Icons.bolt_rounded,
+              title: 'Pay now',
+              subtitle: 'UPI, cards, netbanking · secured by Razorpay',
+              onTap: both && !locked
+                  ? () => setState(() => _payNowChoice = true)
+                  : null,
+            ),
+          if (both) const SizedBox(height: 8),
+          if (options.payAfterService)
+            tile(
+              selected: !payNow,
+              icon: Icons.handshake_outlined,
+              title: 'Pay after service',
+              subtitle: 'Pay once the work is done',
+              onTap: both && !locked
+                  ? () => setState(() => _payNowChoice = false)
+                  : null,
+            ),
         ],
       ),
     );

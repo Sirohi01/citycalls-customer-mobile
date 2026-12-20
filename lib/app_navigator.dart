@@ -10,13 +10,13 @@ final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 NavigatorState? get appNavigator => appNavigatorKey.currentState;
 
 // Bottom-tab indices in MainShell, named so callers outside that file don't
-// have to hardcode positions.
+// have to hardcode positions. ClapPro and HiGlow are top tabs on Home (see
+// storefront/), not bottom tabs.
 abstract final class ShellTab {
   static const home = 0;
-  static const salon = 1;
-  static const helpNow = 2;
-  static const bookings = 3;
-  static const profile = 4;
+  static const bookings = 1;
+  static const categories = 2;
+  static const profile = 3;
 }
 
 // A request to switch MainShell's tab from outside its widget tree — set by

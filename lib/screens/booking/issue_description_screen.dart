@@ -135,8 +135,8 @@ class _IssueDescriptionScreenState
                             ),
                           ),
                           const SizedBox(width: 16),
-                          const Text('Describe the issue',
-                              style: TextStyle(
+                          Text(widget.draft.hasPhotoStep ? 'Describe the issue' : 'Your requirements',
+                              style: const TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.bold,
                                   color: Colors.black87)),
@@ -379,9 +379,9 @@ class _IssueDescriptionScreenState
                           ),
                         ),
 
+                        // --- Section 3: Add Photos (appliance repairs only) ---
+                        if (widget.draft.hasPhotoStep) ...[
                         const SizedBox(height: 24),
-
-                        // --- Section 3: Add Photos ---
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -489,6 +489,7 @@ class _IssueDescriptionScreenState
                                 )),
                           ],
                         ),
+                        ],
 
                         if (_error != null)
                           Padding(

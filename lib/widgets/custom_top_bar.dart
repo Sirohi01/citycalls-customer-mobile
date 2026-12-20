@@ -185,14 +185,18 @@ class _LocationRow extends ConsumerWidget {
     );
   }
 
-  void _openPicker(BuildContext context, WidgetRef ref, Customer customer) {
+  void _openPicker(BuildContext context, WidgetRef ref, Customer customer) =>
+      showLocationPicker(context, customer);
+}
+
+/// Saved-address picker (with "Use current location"); the choice becomes
+/// the default address the rest of the app books against.
+Future<void> showLocationPicker(BuildContext context, Customer customer) =>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) => _LocationPickerSheet(customer: customer),
     );
-  }
-}
 
 class _LocationPickerSheet extends ConsumerStatefulWidget {
   final Customer customer;

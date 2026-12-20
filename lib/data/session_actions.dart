@@ -12,6 +12,7 @@ import '../providers/push_providers.dart';
 import '../providers/realtime_providers.dart';
 import '../providers/service_request_providers.dart';
 import '../screens/otp_request_screen.dart';
+import '../storefront/store_providers.dart';
 
 bool _signingOut = false;
 
@@ -55,6 +56,8 @@ Future<void> signOut(BuildContext context, {bool everywhere = false}) async {
 void resetSessionState(ProviderContainer container) {
   container.read(pushNotificationServiceProvider).stop();
   pendingShellTab.value = null;
+  // The next account on this phone shouldn't see what this one browsed.
+  container.read(recentlyViewedProvider.notifier).clear();
   WidgetsBinding.instance.addPostFrameCallback((_) {
     container.invalidate(authProvider);
     container.invalidate(myProfileProvider);
@@ -80,5 +83,6 @@ void resetSessionState(ProviderContainer container) {
     container.invalidate(paymentsForInvoiceProvider);
     container.invalidate(invoiceNotesProvider);
     container.invalidate(serviceRequestRealtimeProvider);
+    container.invalidate(selectedStoreTabProvider);
   });
 }

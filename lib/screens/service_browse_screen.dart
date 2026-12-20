@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/catalog_search.dart';
+import '../storefront/pricing.dart';
 import '../models/catalog_models.dart';
 import '../providers/catalog_providers.dart';
 import '../widgets/state_views.dart';
@@ -793,6 +794,7 @@ class _ServiceCard extends ConsumerWidget {
     );
     final themeColor = _getCategoryColor(service.name);
     final themeIcon = _getCategoryIcon(service.name);
+    final price = PriceInfo.of(service.pricing);
 
     return Material(
       color: Colors.white,
@@ -885,16 +887,25 @@ class _ServiceCard extends ConsumerWidget {
                             style: const TextStyle(
                                 color: Color(0xFF64748B), fontSize: 11),
                             children: [
-                              const TextSpan(text: 'Starts at '),
                               TextSpan(
-                                text: service.pricing.mode == 'ESTIMATE'
-                                    ? 'After inspection'
-                                    : '₹${(service.pricing.mode == 'HOURLY' ? service.pricing.hourlyRate : service.pricing.basePrice).toStringAsFixed(0)}${service.pricing.mode == 'HOURLY' ? '/hr/helper' : ''}',
+                                  text: price.lead.isEmpty
+                                      ? 'Starts at '
+                                      : '${price.lead} '),
+                              TextSpan(
+                                text: price.display,
                                 style: TextStyle(
                                     color: themeColor,
                                     fontSize: 15,
                                     fontWeight: FontWeight.w900),
                               ),
+                              if (price.hasDiscount) ...[
+                                const TextSpan(text: '  '),
+                                TextSpan(
+                                  text: price.compareAtDisplay,
+                                  style: const TextStyle(
+                                      decoration: TextDecoration.lineThrough),
+                                ),
+                              ],
                             ],
                           ),
                         ),

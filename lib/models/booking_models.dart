@@ -85,20 +85,45 @@ class AddressDraft {
 // simpler to reason about than provider lifecycle.
 class BookingDraft {
   final String pricingMode;
+
+  /// Fixed: the price (of the picked option); hourly: the rate per helper.
   final double unitPrice;
-  final double visitingCharge;
-  final double inspectionCharge;
+
+  /// Appliance repairs: the service charge per appliance (parts come later
+  /// as an estimate the customer approves).
+  final double serviceCharge;
   final int hours;
   final int helpers;
-  double get total =>
-      (((pricingMode == 'ESTIMATE'
-                      ? inspectionCharge
-                      : unitPrice *
-                            (pricingMode == 'HOURLY' ? hours * helpers : 1)) +
-                  visitingCharge) *
-              100)
-          .roundToDouble() /
-      100;
+
+  /// Admin-set option the customer picked (e.g. "2 BHK"), if the service has options.
+  final String? optionKey;
+  final String? optionLabel;
+
+  /// Appliances booked in this visit; each one adds a service charge.
+  final List<String> customerProductIds;
+
+  /// The appliance type in words ("AC"), for "Add new AC".
+  final String? applianceLabel;
+
+  /// Appliance repairs need the appliance count; everything else is one unit.
+  int get quantity => pricingMode == 'ESTIMATE' && customerProductIds.isNotEmpty
+      ? customerProductIds.length
+      : 1;
+
+  /// The full price is known now, so it can be paid online while booking.
+  bool get prepayable => pricingMode != 'ESTIMATE';
+
+  /// Price before tax as the app knows it; the review screen shows the
+  /// server's quote (with GST) and books at that.
+  double get total {
+    final amount = switch (pricingMode) {
+      'ESTIMATE' => serviceCharge * quantity,
+      'HOURLY' => unitPrice * hours * helpers,
+      _ => unitPrice,
+    };
+    return (amount * 100).roundToDouble() / 100;
+  }
+
   final String serviceId;
   final String serviceName;
   final List<String> applicableProductTypeIds;
@@ -106,7 +131,9 @@ class BookingDraft {
   bool acceptsProductType(String? typeId) =>
       applicableProductTypeIds.contains(typeId);
   final String pinCode;
-  final String? customerProductId;
+
+  /// The first booked appliance (older API field).
+  String? get customerProductId => customerProductIds.firstOrNull;
   final AddressDraft? address;
   // Plain symptom label strings, NOT Master _ids — serviceRequests.model.ts
   // stores `symptoms: string[]` as free descriptive text, not a Master
@@ -121,6 +148,9 @@ class BookingDraft {
   // other category goes straight to the address step, so the wizard is one
   // step shorter and the step labels have to follow.
   final bool hasProductStep;
+
+  /// Only appliance repairs ask for photos of the problem.
+  bool get hasPhotoStep => hasProductStep;
   // What the customer chose as "where" on the service page, so the address
   // step opens with the same place selected instead of asking again.
   final String? preferredAddressId;
@@ -129,10 +159,13 @@ class BookingDraft {
   BookingDraft({
     this.pricingMode = 'FIXED',
     this.unitPrice = 0,
-    this.visitingCharge = 0,
-    this.inspectionCharge = 0,
+    this.serviceCharge = 0,
     this.hours = 1,
     this.helpers = 1,
+    this.optionKey,
+    this.optionLabel,
+    this.customerProductIds = const [],
+    this.applianceLabel,
     required this.serviceId,
     required this.serviceName,
     this.applicableProductTypeIds = const [],
@@ -140,7 +173,6 @@ class BookingDraft {
     this.hasProductStep = true,
     this.preferredAddressId,
     this.preferCurrentLocation = false,
-    this.customerProductId,
     this.address,
     this.symptoms = const [],
     this.notes,
@@ -152,7 +184,8 @@ class BookingDraft {
   BookingDraft copyWith({
     int? hours,
     int? helpers,
-    String? customerProductId,
+    List<String>? customerProductIds,
+    String? applianceLabel,
     AddressDraft? address,
     List<String>? symptoms,
     String? notes,
@@ -163,15 +196,17 @@ class BookingDraft {
     return BookingDraft(
       pricingMode: pricingMode,
       unitPrice: unitPrice,
-      visitingCharge: visitingCharge,
-      inspectionCharge: inspectionCharge,
+      serviceCharge: serviceCharge,
       hours: hours ?? this.hours,
       helpers: helpers ?? this.helpers,
+      optionKey: optionKey,
+      optionLabel: optionLabel,
+      customerProductIds: customerProductIds ?? this.customerProductIds,
+      applianceLabel: applianceLabel ?? this.applianceLabel,
       serviceId: serviceId,
       serviceName: serviceName,
       applicableProductTypeIds: applicableProductTypeIds,
       pinCode: pinCode,
-      customerProductId: customerProductId ?? this.customerProductId,
       address: address ?? this.address,
       symptoms: symptoms ?? this.symptoms,
       notes: notes ?? this.notes,
@@ -183,6 +218,14 @@ class BookingDraft {
       preferCurrentLocation: preferCurrentLocation,
     );
   }
+
+  /// What the booking API needs to price and identify this booking.
+  Map<String, dynamic> choiceJson() => {
+    'hours': hours,
+    'helpers': helpers,
+    if (pricingMode == 'ESTIMATE') 'quantity': quantity,
+    if (optionKey != null) 'optionKey': optionKey,
+  };
 
   int get totalSteps => hasProductStep ? 5 : 4;
 
@@ -238,4 +281,48 @@ class AppointmentSlotsResult {
           .toList(),
     );
   }
+}
+
+/// An online payment for a fixed-price booking.
+/// PENDING: pay [amountPaise] on Razorpay order [orderId].
+/// BOOKED: paid and the booking exists ([serviceRequestId]).
+/// REVIEW: paid, but the office must confirm the booking ([message]).
+class BookingCheckout {
+  final String status;
+  final String? orderId;
+  final String? keyId;
+  final int amountPaise;
+  final String? description;
+  final String? serviceRequestId;
+  final String? number;
+  final String? message;
+
+  const BookingCheckout({
+    required this.status,
+    this.orderId,
+    this.keyId,
+    this.amountPaise = 0,
+    this.description,
+    this.serviceRequestId,
+    this.number,
+    this.message,
+  });
+
+  bool get booked => status == 'BOOKED';
+  bool get pending => status == 'PENDING';
+  bool get inReview => status == 'REVIEW';
+
+  factory BookingCheckout.fromJson(
+    Map<String, dynamic> json, {
+    String? orderId,
+  }) => BookingCheckout(
+    status: json['status'] as String? ?? 'PENDING',
+    orderId: json['orderId'] as String? ?? orderId,
+    keyId: json['keyId'] as String?,
+    amountPaise: (json['amount'] as num?)?.toInt() ?? 0,
+    description: json['description'] as String?,
+    serviceRequestId: json['serviceRequestId'] as String?,
+    number: json['number'] as String?,
+    message: json['message'] as String?,
+  );
 }

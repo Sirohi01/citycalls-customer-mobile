@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../providers/catalog_providers.dart';
 import '../providers/booking_providers.dart';
 import '../providers/customer_providers.dart';
@@ -17,6 +19,8 @@ import '../models/booking_models.dart';
 import 'booking/address_select_screen.dart';
 import 'booking/product_select_screen.dart';
 import '../widgets/state_views.dart';
+import '../storefront/pricing.dart';
+import '../storefront/store_providers.dart' show recentlyViewedProvider;
 
 class ServiceDetailScreen extends ConsumerStatefulWidget {
   final String serviceId;
@@ -42,11 +46,15 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
   // Set once the customer picks a source or types a PIN themselves, so a
   // slow location lookup finishing afterwards can't overwrite their choice.
   bool _userPicked = false;
+  // Admin-set price option (e.g. "2 BHK") the customer picked.
+  String? _optionKey;
 
   @override
   void initState() {
     super.initState();
     _applyDefaultPin();
+    // Feeds Home's "Continue browsing" rail.
+    ref.read(recentlyViewedProvider.notifier).record(widget.serviceId);
   }
 
   Future<void> _applyDefaultPin() async {
@@ -64,10 +72,12 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
         return;
       }
       if (customer.addresses.isNotEmpty) {
-        _useSaved(customer.addresses.firstWhere(
-          (address) => address.isDefault,
-          orElse: () => customer.addresses.first,
-        ));
+        _useSaved(
+          customer.addresses.firstWhere(
+            (address) => address.isDefault,
+            orElse: () => customer.addresses.first,
+          ),
+        );
         return;
       }
     } catch (_) {
@@ -124,9 +134,10 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
       _coverage = null;
     });
     try {
-      final result = await ref.read(bookingBranchProvider(
-        (serviceId: widget.serviceId, pinCode: pinCode),
-      ).future);
+      final result = await ref.read(
+        bookingBranchProvider((serviceId: widget.serviceId, pinCode: pinCode))
+            .future,
+      );
       if (mounted && check == _coverageCheck) {
         setState(() => _coverage = result);
       }
@@ -238,12 +249,14 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                     ),
                   ),
                   loading: () => const Center(
-                      child: CircularProgressIndicator(color: _kGreen)),
+                    child: CircularProgressIndicator(color: _kGreen),
+                  ),
                   error: (err, _) => Center(
                     child: AppErrorView(
                       error: err,
-                      onRetry: () => ref
-                          .invalidate(serviceDetailProvider(widget.serviceId)),
+                      onRetry: () => ref.invalidate(
+                        serviceDetailProvider(widget.serviceId),
+                      ),
                     ),
                   ),
                 ),
@@ -251,8 +264,9 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
             ],
           ),
         ),
-        bottomNavigationBar:
-            service.hasValue ? _buildBottomBar(service.value!) : null,
+        bottomNavigationBar: service.hasValue
+            ? _buildBottomBar(service.value!)
+            : null,
       ),
     );
   }
@@ -290,47 +304,120 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              '₹${(s.pricing.mode == 'HOURLY' ? s.pricing.hourlyRate : s.pricing.basePrice).toStringAsFixed(0)}',
-              style: const TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-                color: _kGreen,
-                height: 1,
-              ),
-            ),
-            const SizedBox(width: 6),
-            const Padding(
-              padding: EdgeInsets.only(bottom: 2),
-              child: Text(
-                'starting price',
-                style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-              ),
-            ),
-          ],
+        Builder(
+          builder: (context) {
+            final price = PriceInfo.of(s.pricing, optionKey: _optionKey);
+            return Wrap(
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                if (price.lead.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Text(
+                      price.lead,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ),
+                Text(
+                  price.display,
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: _kGreen,
+                    height: 1,
+                  ),
+                ),
+                if (price.hasDiscount) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 1),
+                    child: Text(
+                      price.compareAtDisplay,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: Color(0xFF94A3B8),
+                        decoration: TextDecoration.lineThrough,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE8F0FE),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Text(
+                      '${price.savingsDisplay} · ${price.percentOff}%',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF2563EB),
+                      ),
+                    ),
+                  ),
+                ],
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Text(
+                    price.caption,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
+        if (s.pricing.options.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          _OptionPicker(
+            options: s.pricing.options,
+            selected: _optionKey,
+            onSelected: (key) => setState(() => _optionKey = key),
+          ),
+        ],
       ],
     );
   }
 
   Widget? _buildStats(Service s) {
+    final estimate = s.pricing.mode == 'ESTIMATE';
     final tiles = <Widget>[
-      if (s.pricing.visitingCharge > 0)
+      if (estimate && s.pricing.serviceCharge > 0)
         _StatTile(
-          icon: Icons.directions_car_rounded,
-          color: const Color(0xFFF97316),
-          value: '₹${s.pricing.visitingCharge.toStringAsFixed(0)}',
-          label: 'Visiting charge',
-        ),
-      if (s.pricing.inspectionCharge > 0)
-        _StatTile(
-          icon: Icons.search_rounded,
+          icon: Icons.handyman_rounded,
           color: const Color(0xFF9333EA),
-          value: '₹${s.pricing.inspectionCharge.toStringAsFixed(0)}',
-          label: 'Inspection',
+          value: formatRupees(s.pricing.serviceCharge),
+          label: 'Service charge',
+        ),
+      const _StatTile(
+        icon: Icons.directions_car_rounded,
+        color: Color(0xFF16A34A),
+        value: 'FREE',
+        label: 'Visiting charge',
+      ),
+      if (estimate)
+        const _StatTile(
+          icon: Icons.settings_suggest_rounded,
+          color: Color(0xFFF97316),
+          value: 'On approval',
+          label: 'Parts, if needed',
+        )
+      else
+        const _StatTile(
+          icon: Icons.lock_rounded,
+          color: Color(0xFF2563EB),
+          value: 'Fixed',
+          label: 'No hidden costs',
         ),
     ];
     if (tiles.isEmpty) return null;
@@ -349,19 +436,21 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
       (
         Icons.verified_user_outlined,
         'Background-verified professionals',
-        'Trained, ID-checked experts only'
+        'Trained, ID-checked experts only',
       ),
       (
         Icons.receipt_long_outlined,
         'Transparent pricing',
-        'No hidden charges, pay after service'
+        s.pricing.mode == 'ESTIMATE'
+            ? 'No visiting charge · parts only after your approval'
+            : 'No visiting charge · pay online or after service',
       ),
       (
         Icons.shield_outlined,
         s.warrantyPeriodDays > 0
             ? '${s.warrantyPeriodDays}-day service warranty'
             : 'Quality assured',
-        'Free re-visit if the issue comes back'
+        'Free re-visit if the issue comes back',
       ),
     ];
     return _Card(
@@ -472,8 +561,9 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
             ?.addresses
             .where((a) => a.id == _savedAddressId)
             .firstOrNull;
-        final name =
-            (a?.label?.trim().isNotEmpty ?? false) ? a!.label!.trim() : null;
+        final name = (a?.label?.trim().isNotEmpty ?? false)
+            ? a!.label!.trim()
+            : null;
         return name == null
             ? 'Using your saved address.'
             : 'Using your saved address · $name';
@@ -522,10 +612,15 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                         letterSpacing: 0,
                         color: Color(0xFF94A3B8),
                       ),
-                      prefixIcon: Icon(Icons.location_on_outlined,
-                          color: _kGreen, size: 18),
-                      prefixIconConstraints:
-                          BoxConstraints(minWidth: 38, minHeight: 38),
+                      prefixIcon: Icon(
+                        Icons.location_on_outlined,
+                        color: _kGreen,
+                        size: 18,
+                      ),
+                      prefixIconConstraints: BoxConstraints(
+                        minWidth: 38,
+                        minHeight: 38,
+                      ),
                       isDense: true,
                       contentPadding: EdgeInsets.symmetric(vertical: 10),
                       counterText: '',
@@ -557,18 +652,25 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(horizontal: 18),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                   child: _checking
                       ? const SizedBox(
                           height: 16,
                           width: 16,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white),
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         )
-                      : const Text('Check',
+                      : const Text(
+                          'Check',
                           style: TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 13.5)),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                          ),
+                        ),
                 ),
               ),
             ],
@@ -582,8 +684,10 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
           ],
           if (_checkError != null) ...[
             const SizedBox(height: 10),
-            Text(_checkError!,
-                style: const TextStyle(color: Colors.red, fontSize: 12)),
+            Text(
+              _checkError!,
+              style: const TextStyle(color: Colors.red, fontSize: 12),
+            ),
           ],
           if (coverage != null) ...[
             const SizedBox(height: 12),
@@ -635,22 +739,18 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
     );
   }
 
-  // The "which appliance" step only makes sense for Home Appliances. Home
-  // Cleaning, Pest Control, HelpNow and Salon bookings go straight to the
-  // address step.
+  // Appliance repairs (priced as a service charge per appliance) ask which
+  // appliances to book; fixed-price services go straight to the address step.
   Future<void> _startBooking(Service s) async {
-    var needsAppliance = true;
-    try {
-      final categories = await ref.read(serviceCategoriesProvider.future);
-      final label = categories
-          .where((c) => c.id == s.categoryId)
-          .map((c) => c.label.toLowerCase())
-          .firstOrNull;
-      // Unknown category (list failed or service points elsewhere) keeps the
-      // old behaviour of asking, rather than silently dropping the step.
-      if (label != null) needsAppliance = label.contains('appliance');
-    } catch (_) {}
-    if (!mounted) return;
+    final options = s.pricing.options;
+    var optionKey = s.pricing.option(_optionKey)?.key;
+    if (options.isNotEmpty && optionKey == null) {
+      optionKey = await _pickOption(s);
+      if (!mounted || optionKey == null) return;
+      setState(() => _optionKey = optionKey);
+    }
+    final option = s.pricing.option(optionKey);
+    final needsAppliance = s.pricing.mode == 'ESTIMATE';
 
     var allowedTypes = s.applicableProductTypeIds;
     if (needsAppliance && allowedTypes.isEmpty) {
@@ -665,29 +765,71 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
 
     final draft = BookingDraft(
       pricingMode: s.pricing.mode,
-      unitPrice: s.pricing.mode == 'HOURLY'
-          ? s.pricing.hourlyRate
-          : s.pricing.basePrice,
-      visitingCharge: s.pricing.visitingCharge,
-      inspectionCharge: s.pricing.inspectionCharge,
+      unitPrice:
+          option?.price ??
+          (s.pricing.mode == 'HOURLY'
+              ? s.pricing.hourlyRate
+              : s.pricing.basePrice),
+      serviceCharge: s.pricing.mode == 'ESTIMATE' ? s.pricing.serviceCharge : 0,
+      optionKey: option?.key,
+      optionLabel: option?.label,
       serviceId: widget.serviceId,
       serviceName: s.name,
       applicableProductTypeIds: allowedTypes,
       pinCode: _pinCodeController.text.trim(),
       hasProductStep: needsAppliance,
-      preferredAddressId:
-          _pinSource == _PinSource.saved ? _savedAddressId : null,
+      preferredAddressId: _pinSource == _PinSource.saved
+          ? _savedAddressId
+          : null,
       preferCurrentLocation: _pinSource == _PinSource.current,
     );
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => needsAppliance
-          ? ProductSelectScreen(draft: draft)
-          : AddressSelectScreen(draft: draft),
-    ));
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => needsAppliance
+            ? ProductSelectScreen(draft: draft)
+            : AddressSelectScreen(draft: draft),
+      ),
+    );
   }
+
+  Future<String?> _pickOption(Service s) => showModalBottomSheet<String>(
+    context: context,
+    backgroundColor: Colors.white,
+    showDragHandle: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (sheetContext) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Choose your size',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${s.name} · fixed price, no visiting charge',
+              style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+            ),
+            const SizedBox(height: 14),
+            _OptionPicker(
+              options: s.pricing.options,
+              selected: _optionKey,
+              onSelected: (key) => Navigator.of(sheetContext).pop(key),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   Widget _buildBottomBar(Service s) {
     final canBook = _coverage?.serviceable == true;
+    final price = PriceInfo.of(s.pricing, optionKey: _optionKey);
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -708,24 +850,44 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '₹${(s.pricing.mode == 'HOURLY' ? s.pricing.hourlyRate : s.pricing.basePrice).toStringAsFixed(0)}',
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF0F172A),
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        price.display,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      if (price.hasDiscount) ...[
+                        const SizedBox(width: 6),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 3),
+                          child: Text(
+                            price.compareAtDisplay,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF94A3B8),
+                              decoration: TextDecoration.lineThrough,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   Text(
                     canBook
-                        ? (s.pricing.mode == 'HOURLY'
-                            ? 'Per hour per helper'
-                            : s.pricing.mode == 'ESTIMATE'
-                                ? 'Repair estimate after inspection'
-                                : 'Fixed service price')
+                        ? (price.lead.isNotEmpty &&
+                                  price.lead != 'Service charge'
+                              ? price.lead
+                              : price.caption)
                         : 'Check PIN code to book',
                     style: const TextStyle(
-                        fontSize: 11.5, color: Color(0xFF64748B)),
+                      fontSize: 11.5,
+                      color: Color(0xFF64748B),
+                    ),
                   ),
                 ],
               ),
@@ -739,7 +901,9 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                     label: const Text(
                       'Book Now',
                       style: TextStyle(
-                          fontSize: 14.5, fontWeight: FontWeight.w700),
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _kGreen,
@@ -748,7 +912,8 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                       disabledForegroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
@@ -791,8 +956,11 @@ class _SourceChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon,
-                size: 15, color: selected ? _kGreen : const Color(0xFF64748B)),
+            Icon(
+              icon,
+              size: 15,
+              color: selected ? _kGreen : const Color(0xFF64748B),
+            ),
             const SizedBox(width: 6),
             Text(
               label,
@@ -861,9 +1029,11 @@ class _HeroGalleryState extends State<_HeroGallery> {
       if (next == 0) {
         _controller.jumpToPage(0);
       } else {
-        _controller.animateToPage(next,
-            duration: const Duration(milliseconds: 500),
-            curve: Curves.easeInOut);
+        _controller.animateToPage(
+          next,
+          duration: const Duration(milliseconds: 500),
+          curve: Curves.easeInOut,
+        );
       }
     });
   }
@@ -879,8 +1049,11 @@ class _HeroGalleryState extends State<_HeroGallery> {
   Widget build(BuildContext context) {
     final urls = widget.imageUrls;
     const fallback = Center(
-      child: Icon(Icons.home_repair_service_rounded,
-          color: Color(0xFF86EFAC), size: 72),
+      child: Icon(
+        Icons.home_repair_service_rounded,
+        color: Color(0xFF86EFAC),
+        size: 72,
+      ),
     );
 
     return Column(
@@ -907,15 +1080,17 @@ class _HeroGalleryState extends State<_HeroGallery> {
                 children: [
                   urls.isEmpty
                       ? (widget.loading
-                          ? const Center(
-                              child: SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                    strokeWidth: 2, color: _kGreen),
-                              ),
-                            )
-                          : fallback)
+                            ? const Center(
+                                child: SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: _kGreen,
+                                  ),
+                                ),
+                              )
+                            : fallback)
                       : PageView.builder(
                           controller: _controller,
                           itemCount: urls.length,
@@ -988,7 +1163,9 @@ class _FullPhoto extends StatelessWidget {
                     width: 22,
                     height: 22,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2, color: _kGreen),
+                      strokeWidth: 2,
+                      color: _kGreen,
+                    ),
                   ),
                 ),
           errorBuilder: (_, __, ___) => fallback,
@@ -1033,28 +1210,36 @@ class _FavouriteButton extends ConsumerWidget {
       color: isFav ? const Color(0xFFFEF2F2) : Colors.white,
       shape: CircleBorder(
         side: BorderSide(
-            color: isFav ? const Color(0xFFFECACA) : const Color(0xFFE2E8F0)),
+          color: isFav ? const Color(0xFFFECACA) : const Color(0xFFE2E8F0),
+        ),
       ),
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: () async {
           final messenger = ScaffoldMessenger.of(context);
           final navigator = Navigator.of(context);
-          final added =
-              await ref.read(favouritesProvider.notifier).toggle(serviceId);
+          final added = await ref
+              .read(favouritesProvider.notifier)
+              .toggle(serviceId);
           messenger
             ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(
-              content: Text(
-                  added ? 'Added to favourites' : 'Removed from favourites'),
-              action: added
-                  ? SnackBarAction(
-                      label: 'View',
-                      onPressed: () => navigator.push(MaterialPageRoute(
-                          builder: (_) => const FavouritesScreen())),
-                    )
-                  : null,
-            ));
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  added ? 'Added to favourites' : 'Removed from favourites',
+                ),
+                action: added
+                    ? SnackBarAction(
+                        label: 'View',
+                        onPressed: () => navigator.push(
+                          MaterialPageRoute(
+                            builder: (_) => const FavouritesScreen(),
+                          ),
+                        ),
+                      )
+                    : null,
+              ),
+            );
         },
         child: Padding(
           padding: const EdgeInsets.all(9),
@@ -1141,9 +1326,129 @@ class _Chip extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-                fontSize: 11, fontWeight: FontWeight.w700, color: color),
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Admin-set price options as tappable cards ("1 BHK ₹999").
+class _OptionPicker extends StatelessWidget {
+  final List<PriceOption> options;
+  final String? selected;
+  final ValueChanged<String> onSelected;
+  const _OptionPicker({
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final option in options)
+          _OptionCard(
+            option: option,
+            selected: option.key == selected,
+            onTap: () => onSelected(option.key),
+          ),
+      ],
+    );
+  }
+}
+
+class _OptionCard extends StatelessWidget {
+  final PriceOption option;
+  final bool selected;
+  final VoidCallback onTap;
+  const _OptionCard({
+    required this.option,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final mrp = option.mrp;
+    return Material(
+      color: selected ? const Color(0xFFF0FDF4) : Colors.white,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          constraints: const BoxConstraints(minWidth: 96),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? _kGreen : const Color(0xFFE2E8F0),
+              width: selected ? 1.6 : 1,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    option.label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? _kGreen : const Color(0xFF0F172A),
+                    ),
+                  ),
+                  if (selected) ...[
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      size: 14,
+                      color: _kGreen,
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 3),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    formatRupees(option.price),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                  if (mrp != null) ...[
+                    const SizedBox(width: 4),
+                    Text(
+                      formatRupees(mrp),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF94A3B8),
+                        decoration: TextDecoration.lineThrough,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

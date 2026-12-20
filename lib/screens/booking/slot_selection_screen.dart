@@ -217,8 +217,7 @@ class _SlotSelectionScreenState extends ConsumerState<SlotSelectionScreen> {
                             itemBuilder: (context, i) {
                               final day = days[i];
                               final selected = _selectedDate != null &&
-                                  _selectedDate!.day == day.day &&
-                                  _selectedDate!.month == day.month;
+                                  DateUtils.isSameDay(_selectedDate, day);
                               const weekdayLabels = [
                                 'Mon',
                                 'Tue',

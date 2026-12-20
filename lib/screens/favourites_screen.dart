@@ -4,7 +4,8 @@ import '../models/catalog_models.dart';
 import '../providers/catalog_providers.dart';
 import '../providers/favourites_providers.dart';
 import '../widgets/state_views.dart';
-import 'home_screen.dart' show formatServiceDuration;
+import '../storefront/pricing.dart';
+import '../storefront/widgets/store_kit.dart' show serviceDurationLabel;
 import 'service_browse_screen.dart';
 import 'service_detail_screen.dart';
 
@@ -158,9 +159,7 @@ class _FavouriteTile extends ConsumerWidget {
                 Row(
                   children: [
                     Text(
-                      s.pricing.mode == 'ESTIMATE'
-                          ? 'After inspection'
-                          : '₹${(s.pricing.mode == 'HOURLY' ? s.pricing.hourlyRate : s.pricing.basePrice).toStringAsFixed(0)}${s.pricing.mode == 'HOURLY' ? '/hr/helper' : ''}',
+                      PriceInfo.of(s.pricing).display,
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
@@ -172,7 +171,7 @@ class _FavouriteTile extends ConsumerWidget {
                         size: 13, color: Color(0xFF64748B)),
                     const SizedBox(width: 3),
                     Text(
-                      formatServiceDuration(s.expectedDurationMinutes),
+                      serviceDurationLabel(s.expectedDurationMinutes),
                       style: const TextStyle(
                           fontSize: 12, color: Color(0xFF64748B)),
                     ),

@@ -66,7 +66,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Brand Split AC'), findsOneWidget);
     expect(find.textContaining('Microwave'), findsNothing);
-    await tester.tap(find.text('Add a new appliance'));
+    await tester.tap(find.text('Add new Split AC'));
     await tester.pumpAndSettle();
     final dropdown = tester.widget<DropdownButton<String>>(
       find.byType(DropdownButton<String>).first,
