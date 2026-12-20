@@ -189,20 +189,30 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
       } else if (result.inReview) {
         await _showPaidForReview(result.message);
       } else {
-        setState(() {
-          _submitting = false;
-          _error = 'Payment is being verified. Please wait a moment — do not pay again.';
-        });
-        await Future<void>.delayed(const Duration(seconds: 3));
-        if (mounted) await _checkPayment(orderId);
+        await _waitForPayment(orderId);
       }
     } catch (_) {
-      if (!mounted) return;
+      if (mounted) await _waitForPayment(orderId);
+    }
+  }
+
+  /// Razorpay says paid but the server has not confirmed it yet: keep the
+  /// button busy and ask again a few times instead of inviting a second payment.
+  Future<void> _waitForPayment(String orderId) async {
+    setState(() {
+      _submitting = true;
+      _error = 'Confirming your payment — please do not pay again.';
+    });
+    for (var i = 0; i < 6 && mounted && !_finished; i++) {
+      await Future<void>.delayed(const Duration(seconds: 3));
+      if (!mounted || _finished) return;
+      await _checkPayment(orderId);
+    }
+    if (mounted && !_finished) {
       setState(() {
         _submitting = false;
-        _error = 'We could not confirm the payment yet. Checking again — do not pay twice.';
+        _error = 'Your payment is still being confirmed. We will notify you once the booking is made — please do not pay again.';
       });
-      await _checkPayment(orderId);
     }
   }
 
@@ -216,6 +226,8 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
       _submitting = true;
       _error = null;
     });
+    // The Razorpay sheet's own callbacks release the button once it opens.
+    var sheetOpened = false;
     try {
       final profile = await ref.read(myProfileProvider.future);
       final checkout = await ref
@@ -267,6 +279,7 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
         'theme': {'color': '#16A34A'},
         'retry': {'enabled': true, 'max_count': 2},
       });
+      sheetOpened = true;
     } on DioException catch (error) {
       if (!mounted) return;
       await _handleBookingError(error);
@@ -277,7 +290,7 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
         );
       }
     } finally {
-      if (mounted && _pendingOrderId == null) {
+      if (mounted && !sheetOpened && !_finished) {
         setState(() => _submitting = false);
       }
     }
@@ -1000,7 +1013,7 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
       ),
     );
 
-    final locked = _submitting || _pendingOrderId != null;
+    final locked = _submitting;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Column(
