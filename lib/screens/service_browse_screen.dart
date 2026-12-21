@@ -1064,9 +1064,12 @@ class _BottomInfoItem extends StatelessWidget {
   }
 }
 
+// Whole word "ac" (or "air conditioner"), so "Facial" doesn't get the AC look.
+bool _isAc(String label) => searchWords(label).contains('ac');
+
 IconData _getCategoryIcon(String label) {
   final l = label.toLowerCase();
-  if (l.contains('ac')) {
+  if (_isAc(label)) {
     return Icons.ac_unit_rounded;
   }
   if (l.contains('clean')) {
@@ -1092,7 +1095,7 @@ IconData _getCategoryIcon(String label) {
 
 Color _getCategoryColor(String label) {
   final l = label.toLowerCase();
-  if (l.contains('ac') || l.contains('appliance')) {
+  if (_isAc(label) || l.contains('appliance')) {
     return const Color(0xFF2563EB);
   }
   if (l.contains('clean')) {

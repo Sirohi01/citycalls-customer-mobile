@@ -77,6 +77,33 @@ void main() {
     expect(matchingServices('  ... '), services.map((service) => service.id));
     expect(matchingServices('unlisted service'), isEmpty);
   });
+
+  test('"ac" finds AC services, never acne or accessories', () {
+    final cats = [
+      ServiceCategory(id: 'ac', label: 'Air Conditioner'),
+      ServiceCategory(id: 'skin', label: 'Acne & Skin Care'),
+    ];
+    final list = [
+      _service('ac-repair', 'AC Repair', 'ac'),
+      _service('split', 'Split air conditioner service', 'ac'),
+      _service('acne', 'Acne Facial', 'skin'),
+      _service('acc', 'Accessories fitting', 'skin'),
+    ];
+    final found = CatalogSearch('ac')
+        .matchingServices(list, categories: cats, productTypes: const [])
+        .map((s) => s.id)
+        .toList();
+    expect(found, containsAll(['ac-repair', 'split']));
+    expect(found, isNot(contains('acne')));
+    expect(found, isNot(contains('acc')));
+    expect(CatalogSearch('ac').matchingCategories(cats).map((c) => c.id), [
+      'ac',
+    ]);
+    // Longer words still match while typing.
+    expect(CatalogSearch('acn').matchingCategories(cats).map((c) => c.id), [
+      'skin',
+    ]);
+  });
 }
 
 Service _service(

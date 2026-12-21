@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_navigator.dart';
 import '../screens/my_complaints_screen.dart';
 import '../screens/notifications_screen.dart';
+import '../screens/service_request_detail_screen.dart';
 import 'customer_repository.dart';
 import 'permission_queue.dart';
 
@@ -63,6 +64,8 @@ class PushNotificationService {
     _tapHandlersAttached = true;
 
     FirebaseMessaging.onMessageOpenedApp.listen(_openFor);
+    // Android shows nothing for a push while the app is open: show it here.
+    FirebaseMessaging.onMessage.listen(_showInApp);
 
     // A push that launched the app from terminated state isn't delivered
     // through onMessageOpenedApp — it's only readable once, here.
@@ -70,6 +73,21 @@ class PushNotificationService {
     messaging.getInitialMessage().then((message) {
       if (generation == _generation && message != null) _openFor(message);
     });
+  }
+
+  void _showInApp(RemoteMessage message) {
+    if (!_active) return;
+    final context = appNavigatorKey.currentContext;
+    final title = message.notification?.title;
+    final body = message.notification?.body;
+    if (context == null || (title == null && body == null)) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 6),
+      content: Text([if (title != null) title, if (body != null) body].join('\n'),
+          maxLines: 3, overflow: TextOverflow.ellipsis),
+      action: SnackBarAction(label: 'View', onPressed: () => _openFor(message)),
+    ));
   }
 
   void _openFor(RemoteMessage message) {
@@ -93,6 +111,13 @@ class PushNotificationService {
     if (_isBookingTrigger(triggerKey)) {
       pendingShellTab.value = ShellTab.bookings;
       navigator.popUntil((route) => route.isFirst);
+      // The server sends the booking's id: open it straight away, so an
+      // estimate push lands where the customer can approve it.
+      final requestId = message.data['serviceRequestId']?.toString();
+      if (requestId != null && requestId.isNotEmpty) {
+        navigator.push(MaterialPageRoute(
+            builder: (_) => ServiceRequestDetailScreen(requestId: requestId)));
+      }
       return;
     }
 

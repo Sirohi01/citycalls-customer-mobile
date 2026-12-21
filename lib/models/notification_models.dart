@@ -4,13 +4,16 @@ class AppNotification {
   final String body;
   final String? readAt;
   final String createdAt;
+  /// Picture on admin broadcasts (offers, festival greetings).
+  final String? imageUrl;
 
   AppNotification(
       {required this.id,
       this.subject,
       required this.body,
       this.readAt,
-      required this.createdAt});
+      required this.createdAt,
+      this.imageUrl});
 
   bool get isRead => readAt != null;
 
@@ -21,6 +24,7 @@ class AppNotification {
       body: json['body'] as String,
       readAt: json['readAt'] as String?,
       createdAt: json['createdAt'] as String,
+      imageUrl: json['imageUrl'] as String?,
     );
   }
 }

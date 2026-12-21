@@ -361,58 +361,72 @@ class _HeroSlide extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if ((item.eyebrow ?? '').isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: light ? ink : theme.accent),
-                    ),
-                    child: Text(
-                      item.eyebrow!.toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        letterSpacing: 0.6,
-                        fontWeight: FontWeight.w700,
-                        color: light ? ink : theme.accent,
-                      ),
+                // Text is clipped, never the CTA, on small phones or with
+                // large text.
+                Expanded(
+                  child: SingleChildScrollView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if ((item.eyebrow ?? '').isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: light ? ink : theme.accent,
+                              ),
+                            ),
+                            child: Text(
+                              item.eyebrow!.toUpperCase(),
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                letterSpacing: 0.6,
+                                fontWeight: FontWeight.w700,
+                                color: light ? ink : theme.accent,
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 9),
+                        for (var i = 0; i < lines.length && i < 2; i++)
+                          Text(
+                            lines[i],
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 21,
+                              height: 1.15,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
+                              color: i == 0 || light ? ink : theme.accent,
+                            ),
+                          ),
+                        if ((item.subtitle ?? '').isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: SizedBox(
+                              width: 190,
+                              child: Text(
+                                item.subtitle!,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  height: 1.3,
+                                  color: ink.withValues(alpha: 0.85),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                const SizedBox(height: 9),
-                for (var i = 0; i < lines.length && i < 2; i++)
-                  Text(
-                    lines[i],
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 21,
-                      height: 1.15,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                      color: i == 0 || light ? ink : theme.accent,
-                    ),
-                  ),
-                if ((item.subtitle ?? '').isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: SizedBox(
-                      width: 190,
-                      child: Text(
-                        item.subtitle!,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          height: 1.3,
-                          color: ink.withValues(alpha: 0.85),
-                        ),
-                      ),
-                    ),
-                  ),
-                const Spacer(),
+                ),
                 if ((item.cta ?? '').isNotEmpty)
                   Container(
                     padding: const EdgeInsets.fromLTRB(14, 7, 8, 7),
@@ -425,6 +439,8 @@ class _HeroSlide extends StatelessWidget {
                       children: [
                         Text(
                           item.cta!,
+                          maxLines: 1,
+                          softWrap: false,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,

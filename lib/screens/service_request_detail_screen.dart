@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/finance_models.dart';
 import '../models/reopen_models.dart';
 import '../models/service_request_models.dart';
 import '../models/realtime_models.dart';
@@ -93,6 +94,8 @@ class _ServiceRequestDetailScreenState
         ref.invalidate(serviceRequestDetailProvider(requestId));
         ref.invalidate(activityLogProvider(requestId));
         ref.invalidate(serviceVisitsProvider(requestId));
+        ref.invalidate(estimatesForRequestProvider(requestId));
+        ref.invalidate(estimateForRequestProvider(requestId));
       }
     });
 
@@ -105,6 +108,10 @@ class _ServiceRequestDetailScreenState
                   .valueOrNull?.isNotEmpty ?? false;
           final reopenHistory = ref.watch(reopenHistoryProvider(requestId))
                   .valueOrNull ?? const <ReopenRecord>[];
+          final estimates = ref.watch(estimatesForRequestProvider(requestId))
+                  .valueOrNull ?? const <Estimate>[];
+          final waitingEstimate =
+              estimates.where((e) => e.waitingForYou).firstOrNull;
           final proformaAwaitingAcceptance = sr.status == 'PAYMENT_PENDING' &&
               ref.watch(proformaForRequestProvider(requestId))
                       .valueOrNull?.status == 'SHARED';
@@ -115,12 +122,18 @@ class _ServiceRequestDetailScreenState
               ref.invalidate(serviceVisitsProvider(requestId));
               ref.invalidate(reopenHistoryProvider(requestId));
               ref.invalidate(gateInviteProvider(requestId));
+              ref.invalidate(estimatesForRequestProvider(requestId));
+              ref.invalidate(estimateForRequestProvider(requestId));
             },
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
               children: [
                 _headerCard(context, sr),
                 const SizedBox(height: 16),
+                if (waitingEstimate != null) ...[
+                  _estimateWaitingBanner(context, waitingEstimate),
+                  const SizedBox(height: 16),
+                ],
                 if (sr.assignee != null) _technicianCard(context, sr.assignee!),
                 if (sr.isActive && sr.assignee?.type == 'VENDOR')
                   GateInviteCard(requestId: requestId),
@@ -166,6 +179,19 @@ class _ServiceRequestDetailScreenState
                   _reopenHistoryCard(reopenHistory),
                   const SizedBox(height: 18),
                 ],
+                if (estimates.isNotEmpty) ...[
+                  UiSectionLabel('Estimates (${estimates.length})'),
+                  UiCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                    child: Column(children: [
+                      for (var i = 0; i < estimates.length; i++) ...[
+                        if (i > 0) const Divider(height: 1),
+                        _estimateRow(context, estimates[i]),
+                      ],
+                    ]),
+                  ),
+                  const SizedBox(height: 18),
+                ],
                 const UiSectionLabel('Booking timeline'),
                 UiCard(
                   child: Column(
@@ -208,15 +234,14 @@ class _ServiceRequestDetailScreenState
                           requestId: requestId, requestNumber: sr.number),
                     )),
                   ),
-                if (sr.status == 'ESTIMATE_SHARED' ||
+                if (waitingEstimate != null ||
+                    sr.status == 'ESTIMATE_SHARED' ||
                     sr.status == 'AWAITING_CUSTOMER_APPROVAL')
                   _actionButton(
                       context,
                       Icons.receipt_long_outlined,
                       'Review Estimate',
-                      () => Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) =>
-                              EstimateReviewScreen(requestId: requestId)))),
+                      () => _openEstimate(context, waitingEstimate)),
                 // The actual "move this request forward" action for this
                 // status — previously the only thing offered here was "Rate
                 // Your Experience", which submits feedback but never confirms
@@ -311,6 +336,103 @@ class _ServiceRequestDetailScreenState
   }
 
   // Status hero: service, booking number and the current status in its colour.
+  void _openEstimate(BuildContext context, Estimate? estimate) {
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => EstimateReviewScreen(
+            requestId: requestId, estimateId: estimate?.id)));
+  }
+
+  /// Shown at the top while the technician waits for the customer's answer.
+  Widget _estimateWaitingBanner(BuildContext context, Estimate e) {
+    const amber = Color(0xFFC2410C);
+    return UiCard(
+      color: const Color(0xFFFFF7ED),
+      onTap: () => _openEstimate(context, e),
+      child: Row(children: [
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+              color: amber.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12)),
+          child: const Icon(Icons.receipt_long_rounded, color: amber),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                  e.kind == 'ADDITIONAL'
+                      ? 'Extra work needs your approval'
+                      : 'Estimate needs your approval',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w800, color: kInk, fontSize: 15)),
+              const SizedBox(height: 2),
+              Text('${e.number} · ₹${e.total.toStringAsFixed(0)} · ${e.items.length} item${e.items.length == 1 ? '' : 's'}',
+                  style: const TextStyle(color: kMuted, fontSize: 12.5)),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        FilledButton(
+          onPressed: () => _openEstimate(context, e),
+          style: FilledButton.styleFrom(
+              backgroundColor: amber,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              minimumSize: const Size(0, 38)),
+          child: const Text('Review'),
+        ),
+      ]),
+    );
+  }
+
+  Widget _estimateRow(BuildContext context, Estimate e) {
+    final (label, color) = switch (e.status) {
+      'SHARED' => ('Waiting for you', const Color(0xFFC2410C)),
+      'APPROVED' || 'CONVERTED' => switch (e.approvedVia) {
+          'CUSTOMER_APP' => ('Approved in app', kGreen),
+          'ON_SITE_SIGNATURE' => ('Signed on site', kGreen),
+          _ => ('Approved', kGreen),
+        },
+      'REJECTED' => ('Declined', const Color(0xFFDC2626)),
+      'EXPIRED' => ('Expired', kMuted),
+      _ => ('Being prepared', kMuted),
+    };
+    return InkWell(
+      onTap: () => _openEstimate(context, e),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Flexible(
+                    child: Text(e.number,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700, color: kInk)),
+                  ),
+                  if (e.kind == 'ADDITIONAL') ...[
+                    const SizedBox(width: 6),
+                    const UiPill(text: 'Extra work', color: Color(0xFF7C3AED)),
+                  ],
+                ]),
+                const SizedBox(height: 2),
+                Text('${e.items.length} item${e.items.length == 1 ? '' : 's'} · ₹${e.total.toStringAsFixed(0)}',
+                    style: const TextStyle(color: kMuted, fontSize: 12.5)),
+              ],
+            ),
+          ),
+          UiPill(text: label, color: color),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right_rounded, color: kMuted, size: 20),
+        ]),
+      ),
+    );
+  }
+
   Widget _headerCard(BuildContext context, ServiceRequestDetail sr) {
     final color = StatusBadge.colorFor(sr.status);
     return Container(

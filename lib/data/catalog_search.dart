@@ -6,12 +6,24 @@ final _camelCaseBoundary = RegExp(r'([a-z])([A-Z])');
 final _saloon = RegExp(r'\bsaloons?\b');
 final _ac = RegExp(r'\ba\s+c\b');
 
+final _airConditioner = RegExp(r'\bair\s+condition(er|ers|ing|ed)?\b');
+
+/// Short words people type in full (AC, RO, TV…). They match whole words
+/// only, so "ac" finds AC services and not "acne" or "accessories".
+const _wholeWordTerms = {'ac', 'ro', 'tv', 'pc', 'led', 'lcd', 'cctv', 'dth', 'ups'};
+
+bool wholeWordOnly(String term) => term.length < 2 || _wholeWordTerms.contains(term);
+
+/// Lower-case search words of [text]. "Air conditioner" also reads as "ac".
+List<String> searchWords(String text) => _words(text);
+
 List<String> _words(String text) => text
     .replaceAllMapped(_camelCaseBoundary, (match) => '${match[1]} ${match[2]}')
     .toLowerCase()
     .replaceAll(_wordBoundary, ' ')
     .replaceAll(_saloon, 'salon')
     .replaceAll(_ac, 'ac')
+    .replaceAllMapped(_airConditioner, (match) => 'ac ${match[0]}')
     .split(' ')
     .where((word) => word.isNotEmpty)
     .toList();
@@ -68,7 +80,9 @@ class CatalogSearch {
       }
       // Join a real appliance link with the title for "washing machine pcb".
       final missingTitleWords = _terms
-          .where((term) => !title.any((word) => word.startsWith(term)))
+          .where((term) => !title.any((word) => wholeWordOnly(term)
+              ? _sameWord(word, term)
+              : word.startsWith(term)))
           .toList();
       if (missingTitleWords.isNotEmpty &&
           missingTitleWords.length < _terms.length) {
@@ -94,6 +108,7 @@ class CatalogSearch {
     final label = _phraseScore(labelWords);
     if (label == 0 &&
         _terms.length == 1 &&
+        !wholeWordOnly(_terms.single) &&
         labelWords.join().startsWith(_terms.single)) {
       return 1;
     }
@@ -110,8 +125,9 @@ class CatalogSearch {
         final term = _terms[index];
         if (_sameWord(word, term)) continue;
         exact = false;
-        final canPrefix =
-            allowPartial && (index == _terms.length - 1 || term.length >= 3);
+        final canPrefix = allowPartial &&
+            !wholeWordOnly(term) &&
+            (index == _terms.length - 1 || term.length >= 3);
         if (!canPrefix ||
             !(word.startsWith(term) ||
                 (word == 'salon' && 'saloon'.startsWith(term)))) {

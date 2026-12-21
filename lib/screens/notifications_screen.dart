@@ -341,6 +341,20 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                           fontWeight: n.isRead ? FontWeight.w500 : FontWeight.w600,
                         ),
                       ),
+                      if (n.imageUrl != null && n.imageUrl!.startsWith('http')) ...[
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: AspectRatio(
+                            aspectRatio: 2,
+                            child: Image.network(
+                              n.imageUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                            ),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 6),
                       Text(
                         n.createdAt.replaceFirst('T', ' ').split('.').first,

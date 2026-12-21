@@ -26,7 +26,11 @@ import 'store_kit.dart';
 class StoreServiceRail extends ConsumerWidget {
   final StoreSection section;
   final bool bridge;
-  const StoreServiceRail({super.key, required this.section, this.bridge = false});
+  const StoreServiceRail({
+    super.key,
+    required this.section,
+    this.bridge = false,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -83,7 +87,10 @@ class StoreServiceRail extends ConsumerWidget {
           children: [
             StoreSectionTitle(title, subtitle: section.subtitle),
             rail,
-            Padding(padding: const EdgeInsets.fromLTRB(16, 2, 16, 0), child: seeAll),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+              child: seeAll,
+            ),
           ],
         ),
       );
@@ -115,15 +122,17 @@ class StoreServiceRail extends ConsumerWidget {
               if (section.subtitle != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
-                  child: Text(section.subtitle!,
-                      style: const TextStyle(
-                          fontSize: 12, color: StoreInk.muted)),
+                  child: Text(
+                    section.subtitle!,
+                    style: const TextStyle(fontSize: 12, color: StoreInk.muted),
+                  ),
                 ),
               const SizedBox(height: 14),
               rail,
               Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-                  child: seeAll),
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+                child: seeAll,
+              ),
             ],
           ),
         ),
@@ -137,32 +146,32 @@ class _RailSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 260,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
-          itemCount: 4,
-          physics: const NeverScrollableScrollPhysics(),
-          separatorBuilder: (_, __) => const SizedBox(width: 12),
-          itemBuilder: (_, __) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 112,
-                height: 112,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F1F1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Container(width: 60, height: 12, color: const Color(0xFFF1F1F1)),
-              const SizedBox(height: 8),
-              Container(width: 96, height: 10, color: const Color(0xFFF4F4F4)),
-            ],
+    height: 260,
+    child: ListView.separated(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+      itemCount: 4,
+      physics: const NeverScrollableScrollPhysics(),
+      separatorBuilder: (_, __) => const SizedBox(width: 12),
+      itemBuilder: (_, __) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 112,
+            height: 112,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF1F1F1),
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
-        ),
-      );
+          const SizedBox(height: 12),
+          Container(width: 60, height: 12, color: const Color(0xFFF1F1F1)),
+          const SizedBox(height: 8),
+          Container(width: 96, height: 10, color: const Color(0xFFF4F4F4)),
+        ],
+      ),
+    ),
+  );
 }
 
 /// "See all products ▸" pill with three tiny service thumbnails.
@@ -209,7 +218,9 @@ class _SeeAllButton extends ConsumerWidget {
                               serviceThumb(ref, thumbs[i].id, size: 96),
                               cacheWidth: 96,
                               fallback: ServiceArt(
-                                  seed: thumbs[i].name, iconSize: 14),
+                                seed: thumbs[i].name,
+                                iconSize: 14,
+                              ),
                             ),
                           ),
                         ),
@@ -226,8 +237,11 @@ class _SeeAllButton extends ConsumerWidget {
                   color: Color(0xFF1E3A5F),
                 ),
               ),
-              const Icon(Icons.arrow_right_rounded,
-                  size: 22, color: Color(0xFF1E3A5F)),
+              const Icon(
+                Icons.arrow_right_rounded,
+                size: 22,
+                color: Color(0xFF1E3A5F),
+              ),
             ],
           ),
         ),
@@ -244,11 +258,12 @@ class StoreTopPicks extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final categories = (ref.watch(serviceCategoriesProvider).valueOrNull ??
-            const <ServiceCategory>[])
-        .where((c) => StoreBrands.brandFor(c.label) == null)
-        .take(section.intProp('limit', 6))
-        .toList();
+    final categories =
+        (ref.watch(serviceCategoriesProvider).valueOrNull ??
+                const <ServiceCategory>[])
+            .where((c) => StoreBrands.brandFor(c.label) == null)
+            .take(section.intProp('limit', 6))
+            .toList();
     if (categories.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 22),
@@ -258,18 +273,23 @@ class StoreTopPicks extends ConsumerWidget {
           StoreSectionTitle(section.title ?? 'Top picks'),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: LayoutBuilder(builder: (context, c) {
-              const gap = 10.0;
-              final w = (c.maxWidth - gap * 2) / 3;
-              return Wrap(
-                spacing: gap,
-                runSpacing: gap,
-                children: [
-                  for (final cat in categories)
-                    SizedBox(width: w, child: _PickTile(category: cat)),
-                ],
-              );
-            }),
+            child: LayoutBuilder(
+              builder: (context, c) {
+                const gap = 10.0;
+                final w = (c.maxWidth - gap * 2) / 3;
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (final cat in categories)
+                      SizedBox(
+                        width: w,
+                        child: _PickTile(category: cat),
+                      ),
+                  ],
+                );
+              },
+            ),
           ),
         ],
       ),
@@ -285,40 +305,41 @@ class _PickTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final services =
         ref.watch(homeServicePreviewProvider(category.id)).valueOrNull ??
-            const <Service>[];
+        const <Service>[];
     final extra = services.length - 2;
     final more = services.length > homeServicePreviewCount
         ? '+${extra - 1}+ more'
         : '+$extra more';
     Widget thumb(int i) => Expanded(
-          child: AspectRatio(
-            aspectRatio: 1,
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: i < services.length
-                  ? StoreImage(
-                      serviceThumb(ref, services[i].id, size: 256),
-                      cacheWidth: 256,
-                      fallback:
-                          ServiceArt(seed: services[i].name, iconSize: 20),
-                    )
-                  : ServiceArt(seed: category.label, iconSize: 20),
-            ),
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
           ),
-        );
+          clipBehavior: Clip.antiAlias,
+          child: i < services.length
+              ? StoreImage(
+                  serviceThumb(ref, services[i].id, size: 256),
+                  cacheWidth: 256,
+                  fallback: ServiceArt(seed: services[i].name, iconSize: 20),
+                )
+              : ServiceArt(seed: category.label, iconSize: 20),
+        ),
+      ),
+    );
 
     return Material(
       color: const Color(0xFFE6F3F3),
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) =>
-                ServiceBrowseScreen(initialCategoryId: category.id))),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => ServiceBrowseScreen(initialCategoryId: category.id),
+          ),
+        ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
           child: Column(
@@ -333,7 +354,9 @@ class _PickTile extends ConsumerWidget {
                       bottom: -8,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 2),
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(10),
@@ -400,8 +423,8 @@ class StoreRecentlyViewed extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               itemCount: recent.length,
               separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (_, i) => _RecentCard(
-                  view: recent[i], ago: timeAgo(recent[i].at, now)),
+              itemBuilder: (_, i) =>
+                  _RecentCard(view: recent[i], ago: timeAgo(recent[i].at, now)),
             ),
           ),
         ],
@@ -428,8 +451,11 @@ class _RecentCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(14),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => ServiceDetailScreen(serviceId: view.serviceId))),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => ServiceDetailScreen(serviceId: view.serviceId),
+            ),
+          ),
           child: Ink(
             decoration: BoxDecoration(
               border: Border.all(color: StoreInk.line),
@@ -459,7 +485,9 @@ class _RecentCard extends ConsumerWidget {
                         top: 6,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 3),
+                            horizontal: 6,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(10),
@@ -467,14 +495,20 @@ class _RecentCard extends ConsumerWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.visibility_outlined,
-                                  size: 11, color: StoreInk.body),
+                              const Icon(
+                                Icons.visibility_outlined,
+                                size: 11,
+                                color: StoreInk.body,
+                              ),
                               const SizedBox(width: 3),
-                              Text(ago,
-                                  style: const TextStyle(
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: StoreInk.body)),
+                              Text(
+                                ago,
+                                style: const TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: StoreInk.body,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -492,8 +526,11 @@ class _RecentCard extends ConsumerWidget {
                                 .remove(view.serviceId),
                             child: const Padding(
                               padding: EdgeInsets.all(4),
-                              child: Icon(Icons.close_rounded,
-                                  size: 14, color: StoreInk.body),
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 14,
+                                color: StoreInk.body,
+                              ),
                             ),
                           ),
                         ),
@@ -521,7 +558,9 @@ class _RecentCard extends ConsumerWidget {
                     child: Text(
                       price.known ? 'From ${price.display}' : price.caption,
                       style: const TextStyle(
-                          fontSize: 11, color: StoreInk.muted),
+                        fontSize: 11,
+                        color: StoreInk.muted,
+                      ),
                     ),
                   ),
               ],
@@ -541,8 +580,10 @@ class StoreFeatured extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (section.items.isEmpty) return const SizedBox.shrink();
-    final w = ((MediaQuery.sizeOf(context).width - 32 - 20) / 3.1)
-        .clamp(100.0, 150.0);
+    final w = ((MediaQuery.sizeOf(context).width - 32 - 20) / 3.1).clamp(
+      100.0,
+      150.0,
+    );
     return Padding(
       padding: const EdgeInsets.only(top: 22),
       child: Column(
@@ -569,17 +610,21 @@ class StoreFeatured extends ConsumerWidget {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                              color: const Color(0xFF3B6FD8), width: 2),
+                            color: const Color(0xFF3B6FD8),
+                            width: 2,
+                          ),
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(12),
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
-                              StoreImage(item.image,
-                                  alignment: Alignment.centerRight,
-                                  cacheWidth: 420,
-                                  fallback: ServiceArt(seed: item.title ?? '')),
+                              StoreImage(
+                                item.image,
+                                alignment: Alignment.centerRight,
+                                cacheWidth: 420,
+                                fallback: ServiceArt(seed: item.title ?? ''),
+                              ),
                               const DecoratedBox(
                                 decoration: BoxDecoration(
                                   gradient: LinearGradient(
@@ -601,11 +646,14 @@ class StoreFeatured extends ConsumerWidget {
                                 child: Center(
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 2),
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
                                     decoration: const BoxDecoration(
                                       color: Colors.white,
                                       borderRadius: BorderRadius.vertical(
-                                          bottom: Radius.circular(6)),
+                                        bottom: Radius.circular(6),
+                                      ),
                                     ),
                                     child: Text(
                                       item.badge ?? 'Featured',
@@ -690,18 +738,23 @@ class StoreCategoryGrid extends ConsumerWidget {
             StoreSectionTitle(entry.key),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-              child: LayoutBuilder(builder: (context, c) {
-                const gap = 10.0;
-                final w = (c.maxWidth - gap * 3) / 4;
-                return Wrap(
-                  spacing: gap,
-                  runSpacing: 14,
-                  children: [
-                    for (final cat in entry.value)
-                      SizedBox(width: w, child: _CategoryCell(category: cat)),
-                  ],
-                );
-              }),
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  const gap = 10.0;
+                  final w = (c.maxWidth - gap * 3) / 4;
+                  return Wrap(
+                    spacing: gap,
+                    runSpacing: 14,
+                    children: [
+                      for (final cat in entry.value)
+                        SizedBox(
+                          width: w,
+                          child: _CategoryCell(category: cat),
+                        ),
+                    ],
+                  );
+                },
+              ),
             ),
           ],
         ],
@@ -720,13 +773,14 @@ class _CategoryCell extends ConsumerWidget {
     final photo = brand != null
         ? null
         : ref
-            .watch(masterMediaProvider(category.id))
-            .valueOrNull
-            ?.where((f) => f.category == 'CATALOG_IMAGE')
-            .firstOrNull;
+              .watch(masterMediaProvider(category.id))
+              .valueOrNull
+              ?.where((f) => f.category == 'CATALOG_IMAGE')
+              .firstOrNull;
     final repo = ref.read(catalogRepositoryProvider);
-    final url =
-        photo == null ? null : repo.resolveMediaThumbnailUrl(photo, size: 256);
+    final url = photo == null
+        ? null
+        : repo.resolveMediaThumbnailUrl(photo, size: 256);
     final layout = ref.watch(storefrontLayoutProvider);
     final brandTheme = brand == null ? null : layout.theme(brand);
     final label = brand == null ? category.label : StoreBrands.label(brand);
@@ -734,10 +788,16 @@ class _CategoryCell extends ConsumerWidget {
     return GestureDetector(
       onTap: () => brand != null
           ? runStoreAction(
-              context, ref, StoreAction(StoreActionType.tab, brand))
-          : Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) =>
-                  ServiceBrowseScreen(initialCategoryId: category.id))),
+              context,
+              ref,
+              StoreAction(StoreActionType.tab, brand),
+            )
+          : Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) =>
+                    ServiceBrowseScreen(initialCategoryId: category.id),
+              ),
+            ),
       child: Column(
         children: [
           AspectRatio(
@@ -841,22 +901,24 @@ class StoreStores extends ConsumerWidget {
           StoreSectionTitle(section.title ?? 'Stores'),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: LayoutBuilder(builder: (context, c) {
-              const gap = 10.0;
-              final w = (c.maxWidth - gap * 3) / 4;
-              return Wrap(
-                spacing: gap,
-                runSpacing: gap,
-                children: [
-                  for (final item in section.items)
-                    SizedBox(
-                      width: w,
-                      height: w * 1.32,
-                      child: _StoreTile(item: item, layout: layout),
-                    ),
-                ],
-              );
-            }),
+            child: LayoutBuilder(
+              builder: (context, c) {
+                const gap = 10.0;
+                final w = (c.maxWidth - gap * 3) / 4;
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (final item in section.items)
+                      SizedBox(
+                        width: w,
+                        height: w * 1.32,
+                        child: _StoreTile(item: item, layout: layout),
+                      ),
+                  ],
+                );
+              },
+            ),
           ),
         ],
       ),
@@ -891,7 +953,8 @@ class _StoreTile extends ConsumerWidget {
                   ? SizedBox(
                       width: 76,
                       height: 76,
-                      child: StoreImage(item.image, fit: BoxFit.contain))
+                      child: StoreImage(item.image, fit: BoxFit.contain),
+                    )
                   : Container(
                       width: 70,
                       height: 70,
@@ -901,14 +964,18 @@ class _StoreTile extends ConsumerWidget {
                       ),
                       child: Padding(
                         padding: const EdgeInsets.only(right: 8, bottom: 8),
-                        child: Icon(storeIcon(item.icon),
-                            size: 32,
-                            color: brandTheme != null &&
-                                    brandTheme.accent.computeLuminance() > 0.5
-                                ? Color.alphaBlend(
-                                    Colors.black.withValues(alpha: 0.25),
-                                    brandTheme.accent)
-                                : tint),
+                        child: Icon(
+                          storeIcon(item.icon),
+                          size: 32,
+                          color:
+                              brandTheme != null &&
+                                  brandTheme.accent.computeLuminance() > 0.5
+                              ? Color.alphaBlend(
+                                  Colors.black.withValues(alpha: 0.25),
+                                  brandTheme.accent,
+                                )
+                              : tint,
+                        ),
                       ),
                     ),
             ),
@@ -923,16 +990,19 @@ class _StoreTile extends ConsumerWidget {
                           label: item.title ?? '',
                           color: StoreInk.title,
                           iconColor: Color.alphaBlend(
-                              Colors.black.withValues(alpha: 0.2), tint),
+                            Colors.black.withValues(alpha: 0.2),
+                            tint,
+                          ),
                           size: 12,
                         ),
                         const SizedBox(height: 2),
                         Text(
                           (item.title ?? '').split('\n').skip(1).join(' '),
                           style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: StoreInk.body),
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: StoreInk.body,
+                          ),
                         ),
                       ],
                     )
@@ -989,53 +1059,77 @@ class StoreAdCarousel extends ConsumerWidget {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          StoreImage(item.image,
-                              alignment: Alignment.centerRight, cacheWidth: 800),
+                          StoreImage(
+                            item.image,
+                            alignment: Alignment.centerRight,
+                            cacheWidth: 800,
+                          ),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                SizedBox(
-                                  width: w * 0.55,
-                                  child: Text(
-                                    item.title ?? '',
-                                    maxLines: 2,
-                                    style: TextStyle(
-                                      fontSize: 18,
-                                      height: 1.15,
-                                      fontWeight: FontWeight.w900,
-                                      color: Color.alphaBlend(
-                                          Colors.black.withValues(alpha: 0.35),
-                                          accent),
+                                // Text is clipped, never the Book now button,
+                                // on small phones or with large text.
+                                Expanded(
+                                  child: SingleChildScrollView(
+                                    physics:
+                                        const NeverScrollableScrollPhysics(),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        SizedBox(
+                                          width: w * 0.55,
+                                          child: Text(
+                                            item.title ?? '',
+                                            maxLines: 2,
+                                            style: TextStyle(
+                                              fontSize: 18,
+                                              height: 1.15,
+                                              fontWeight: FontWeight.w900,
+                                              color: Color.alphaBlend(
+                                                Colors.black.withValues(
+                                                  alpha: 0.35,
+                                                ),
+                                                accent,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        SizedBox(
+                                          width: w * 0.5,
+                                          child: Text(
+                                            item.subtitle ?? '',
+                                            maxLines: 2,
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
+                                              height: 1.25,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFF374151),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
-                                const SizedBox(height: 4),
-                                SizedBox(
-                                  width: w * 0.5,
-                                  child: Text(
-                                    item.subtitle ?? '',
-                                    maxLines: 2,
-                                    style: const TextStyle(
-                                      fontSize: 11.5,
-                                      height: 1.25,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF374151),
-                                    ),
-                                  ),
-                                ),
-                                const Spacer(),
                                 if (item.cta != null)
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 14, vertical: 7),
+                                      horizontal: 14,
+                                      vertical: 7,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: accent,
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: Text(
                                       item.cta!,
+                                      maxLines: 1,
+                                      softWrap: false,
                                       style: const TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
@@ -1106,8 +1200,11 @@ class StoreOffers extends ConsumerWidget {
                               color: tint,
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: Icon(storeIcon(item.icon ?? 'offer'),
-                                color: Colors.white, size: 24),
+                            child: Icon(
+                              storeIcon(item.icon ?? 'offer'),
+                              color: Colors.white,
+                              size: 24,
+                            ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -1115,25 +1212,33 @@ class StoreOffers extends ConsumerWidget {
                               mainAxisAlignment: MainAxisAlignment.center,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(item.title ?? '',
+                                Text(
+                                  item.title ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: StoreInk.title,
+                                  ),
+                                ),
+                                if (item.subtitle != null)
+                                  Text(
+                                    item.subtitle!,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: StoreInk.title)),
-                                if (item.subtitle != null)
-                                  Text(item.subtitle!,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          fontSize: 11.5,
-                                          color: StoreInk.muted)),
+                                      fontSize: 11.5,
+                                      color: StoreInk.muted,
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
-                          const Icon(Icons.chevron_right_rounded,
-                              color: StoreInk.muted),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: StoreInk.muted,
+                          ),
                         ],
                       ),
                     ),
@@ -1170,10 +1275,11 @@ class _StoreServiceGridState extends ConsumerState<StoreServiceGrid> {
     final categoriesState = ref.watch(serviceCategoriesProvider);
     final category = widget.categoryId != null
         ? categoriesState.valueOrNull
-            ?.where((c) => c.id == widget.categoryId)
-            .firstOrNull
+              ?.where((c) => c.id == widget.categoryId)
+              .firstOrNull
         : ref.watch(
-            categoryByKeywordsProvider(widget.section.keywords.join(',')));
+            categoryByKeywordsProvider(widget.section.keywords.join(',')),
+          );
     final categoryId = widget.categoryId ?? category?.id;
     if (categoryId == null) {
       return SliverToBoxAdapter(
@@ -1192,16 +1298,21 @@ class _StoreServiceGridState extends ConsumerState<StoreServiceGrid> {
           ref.watch(allServiceCategoriesProvider).valueOrNull ?? const [],
     );
     final grouped = groups.length > 1;
-    final picked =
-        grouped ? groups.where((g) => g.key == _group).firstOrNull : null;
+    final picked = grouped
+        ? groups.where((g) => g.key == _group).firstOrNull
+        : null;
 
     // Headings and pairs of cards, built lazily as the page scrolls.
     final rows = <Object>[];
     for (final g in picked == null ? groups : [picked]) {
       if (grouped) rows.add(g);
       for (var i = 0; i < g.services.length; i += 2) {
-        rows.add(g.services.sublist(
-            i, i + 2 > g.services.length ? g.services.length : i + 2));
+        rows.add(
+          g.services.sublist(
+            i,
+            i + 2 > g.services.length ? g.services.length : i + 2,
+          ),
+        );
       }
     }
 
@@ -1215,8 +1326,8 @@ class _StoreServiceGridState extends ConsumerState<StoreServiceGrid> {
               subtitle: services.isEmpty
                   ? null
                   : grouped
-                      ? '${services.length} services · ${groups.length} categories'
-                      : '${services.length} services',
+                  ? '${services.length} services · ${groups.length} categories'
+                  : '${services.length} services',
             ),
           ),
         ),
@@ -1275,8 +1386,7 @@ class _StoreServiceGridState extends ConsumerState<StoreServiceGrid> {
             child: AppErrorView(
               error: state.error!,
               compact: true,
-              onRetry: () =>
-                  ref.invalidate(browseServicesProvider(categoryId)),
+              onRetry: () => ref.invalidate(browseServicesProvider(categoryId)),
             ),
           )
         else if (services.isEmpty)
@@ -1286,34 +1396,40 @@ class _StoreServiceGridState extends ConsumerState<StoreServiceGrid> {
   }
 
   Widget _loader(Color accent) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 32),
-        child: Center(
-          child: SizedBox(
-            width: 22,
-            height: 22,
-            child: CircularProgressIndicator(
-              strokeWidth: 2.5,
-              color: accent.computeLuminance() > 0.6 ? StoreInk.green : accent,
-            ),
-          ),
+    padding: const EdgeInsets.symmetric(vertical: 32),
+    child: Center(
+      child: SizedBox(
+        width: 22,
+        height: 22,
+        child: CircularProgressIndicator(
+          strokeWidth: 2.5,
+          color: accent.computeLuminance() > 0.6 ? StoreInk.green : accent,
         ),
-      );
+      ),
+    ),
+  );
 
   Widget _empty(String text) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 32),
-        child: Column(
-          children: [
-            Icon(Icons.hourglass_top_rounded,
-                size: 32, color: StoreInk.muted.withValues(alpha: 0.6)),
-            const SizedBox(height: 8),
-            Text(text,
-                style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: StoreInk.muted)),
-          ],
+    padding: const EdgeInsets.symmetric(vertical: 32),
+    child: Column(
+      children: [
+        Icon(
+          Icons.hourglass_top_rounded,
+          size: 32,
+          color: StoreInk.muted.withValues(alpha: 0.6),
         ),
-      );
+        const SizedBox(height: 8),
+        Text(
+          text,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: StoreInk.muted,
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Sub-category chips above a grouped grid ("All" first).
@@ -1488,10 +1604,11 @@ class StoreFooter extends StatelessWidget {
       _ => 'Experts at\nyour door.',
     };
     final ink = Color.alphaBlend(
-        theme.page.computeLuminance() > 0.5
-            ? Colors.black.withValues(alpha: 0.16)
-            : Colors.white.withValues(alpha: 0.2),
-        theme.page);
+      theme.page.computeLuminance() > 0.5
+          ? Colors.black.withValues(alpha: 0.16)
+          : Colors.white.withValues(alpha: 0.2),
+      theme.page,
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 40, 20, 24),
       child: Column(

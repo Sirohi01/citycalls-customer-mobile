@@ -6,7 +6,7 @@ class NotificationRepository {
   NotificationRepository(this._client);
   Future<List<AppNotification>> listMyNotifications() async {
     final res = await _client.dio.get('/notifications',
-        queryParameters: {'channel': 'IN_APP', 'limit': 100});
+        queryParameters: {'channel': 'IN_APP', 'limit': 100, 'audience': 'CUSTOMER'});
     return (res.data['data'] as List)
         .map((n) => AppNotification.fromJson(n as Map<String, dynamic>))
         .toList();
@@ -19,7 +19,7 @@ class NotificationRepository {
   // count included the other channels' docs and never reached zero.
   Future<int> unreadCount() async {
     final res = await _client.dio
-        .get('/notifications/unread-count', queryParameters: {'channel': 'IN_APP'});
+        .get('/notifications/unread-count', queryParameters: {'channel': 'IN_APP', 'audience': 'CUSTOMER'});
     return (res.data['data']['count'] as num?)?.toInt() ?? 0;
   }
 

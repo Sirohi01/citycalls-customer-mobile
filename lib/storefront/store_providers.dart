@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../data/catalog_search.dart' show searchWords, wholeWordOnly;
 import '../models/catalog_models.dart';
 import '../providers/auth_providers.dart';
 import '../providers/catalog_providers.dart';
@@ -197,8 +198,11 @@ ServiceCategory? matchCategory(
         if (label.contains(k)) return c;
         continue;
       }
-      final words = label.split(RegExp(r'[^a-z0-9]+'));
-      if (words.any((w) => w.startsWith(k))) return c;
+      // "ac" is a whole word (never "acne"); "Air Conditioner" counts as AC.
+      final words = searchWords(c.label);
+      if (words.any((w) => wholeWordOnly(k) ? w == k : w.startsWith(k))) {
+        return c;
+      }
     }
   }
   return null;

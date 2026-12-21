@@ -19,6 +19,16 @@ class FinanceRepository {
         : Estimate.fromJson(items.first as Map<String, dynamic>);
   }
 
+  /// Every estimate on this booking, newest first.
+  Future<List<Estimate>> listEstimatesForRequest(String serviceRequestId) async {
+    final res = await _client.dio.get('/estimates',
+        queryParameters: {'serviceRequestId': serviceRequestId, 'limit': 50});
+    return (res.data['data'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(Estimate.fromJson)
+        .toList();
+  }
+
   Future<void> approveEstimate(String id) async {
     await _client.dio.patch('/estimates/$id/approve');
   }

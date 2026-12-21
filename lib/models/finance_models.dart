@@ -31,6 +31,10 @@ class Estimate {
   final double discount;
   final double total;
   final String createdAt;
+  /// PRIMARY: the repair's estimate; ADDITIONAL: extra work found later.
+  final String kind;
+  /// CUSTOMER_APP, ON_SITE_SIGNATURE, OFFICE or PARTNER (older records).
+  final String? approvedVia;
 
   Estimate({
     required this.id,
@@ -41,7 +45,12 @@ class Estimate {
     required this.discount,
     required this.total,
     required this.createdAt,
+    this.kind = 'PRIMARY',
+    this.approvedVia,
   });
+
+  bool get waitingForYou => status == 'SHARED';
+  bool get isApproved => status == 'APPROVED' || status == 'CONVERTED';
 
   factory Estimate.fromJson(Map<String, dynamic> json) {
     return Estimate(
@@ -55,6 +64,8 @@ class Estimate {
       discount: (json['discount'] as num?)?.toDouble() ?? 0,
       total: (json['total'] as num?)?.toDouble() ?? 0,
       createdAt: json['createdAt'] as String,
+      kind: json['kind'] as String? ?? 'PRIMARY',
+      approvedVia: json['approvedVia'] as String?,
     );
   }
 }

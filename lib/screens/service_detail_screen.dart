@@ -1064,60 +1064,80 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
           child: Row(
             children: [
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        price.display,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          color: _kTitle,
-                        ),
-                      ),
-                      if (price.hasDiscount) ...[
-                        const SizedBox(width: 6),
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 3),
-                          child: Text(
-                            price.compareAtDisplay,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: _kFaint,
-                              decoration: TextDecoration.lineThrough,
+              // Price side gets at most ~45% of the bar, so a long caption
+              // (appliance "inspection" prices) never squeezes Book Now.
+              Flexible(
+                flex: 9,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              price.display,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w900,
+                                color: _kTitle,
+                              ),
                             ),
                           ),
                         ),
+                        if (price.hasDiscount) ...[
+                          const SizedBox(width: 6),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 3),
+                            child: Text(
+                              price.compareAtDisplay,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: _kFaint,
+                                decoration: TextDecoration.lineThrough,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                  Text(
-                    canBook
-                        ? (price.lead.isNotEmpty &&
-                                  price.lead != 'Service charge'
-                              ? price.lead
-                              : price.caption)
-                        : 'Check PIN code to book',
-                    style: const TextStyle(fontSize: 11.5, color: _kMuted),
-                  ),
-                ],
+                    ),
+                    Text(
+                      canBook
+                          ? (price.lead.isNotEmpty &&
+                                    price.lead != 'Service charge'
+                                ? price.lead
+                                : price.caption)
+                          : 'Check PIN code to book',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11.5, color: _kMuted),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 12),
               Expanded(
+                flex: 11,
                 child: SizedBox(
                   height: 46,
                   child: ElevatedButton.icon(
                     onPressed: canBook ? () => _startBooking(s) : null,
                     icon: const Icon(Icons.calendar_month_rounded, size: 17),
-                    label: const Text(
-                      'Book Now',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                    label: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'Book Now',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                     style: ElevatedButton.styleFrom(
