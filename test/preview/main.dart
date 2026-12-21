@@ -131,12 +131,24 @@ final _services = <String, List<Service>>{
     _svc('s18', 'c-help', 'Cook for a Party', 799, minutes: 180),
     _svc('s19', 'c-help', 'Utensil Cleaning', 199, minutes: 60),
     _svc('s20', 'c-help', 'Laundry & Ironing', 179, mrp: 229, minutes: 60),
+    _svc('s30', 'c-help', 'Dishwashing Help', 149, mrp: 199, minutes: 60),
+    _svc('s31', 'c-help', 'Floor Sweeping & Mopping', 199, minutes: 60),
+    _svc('s32', 'c-help', 'Kitchen Helper', 249, minutes: 90),
+    _svc('s33', 'c-help', 'Senior Citizen Daily Help', 499, minutes: 240),
+    _svc('s34', 'c-help', 'Monthly Home Helper', 6999, mrp: 7999, minutes: 240),
   ],
   'c-salon': [
     _svc('s21', 'c-salon', 'Haircut & Styling', 399, mrp: 599, minutes: 45),
     _svc('s22', 'c-salon', 'Luxury Facial', 1299, mrp: 1899, minutes: 75),
     _svc('s23', 'c-salon', 'Bridal Makeup', 8999, minutes: 180),
     _svc('s24', 'c-salon', 'Manicure & Pedicure', 799, minutes: 60),
+    _svc('s40', 'c-salon', 'Gold Facial', 1499, mrp: 1999, minutes: 75),
+    _svc('s41', 'c-salon', 'Rica Waxing', 899, minutes: 60),
+    _svc('s42', 'c-salon', 'Eyebrow Threading', 99, minutes: 15),
+    _svc('s43', 'c-salon', 'Global Hair Color', 1999, mrp: 2499, minutes: 120),
+    _svc('s44', 'c-salon', 'Premium Hair Spa', 1199, minutes: 60),
+    _svc('s45', 'c-salon', 'Party Makeup', 2499, minutes: 90),
+    _svc('s46', 'c-salon', 'Bridal Beauty Package', 14999, mrp: 17999, minutes: 300),
   ],
 };
 
@@ -260,9 +272,13 @@ void main() {
     overrides: [
       catalogRepositoryProvider.overrideWithValue(_PreviewCatalog()),
       bookingRepositoryProvider.overrideWithValue(_PreviewBooking()),
-      serviceCategoriesProvider.overrideWith((ref) async => _categories),
+      allServiceCategoriesProvider.overrideWith((ref) async => _categories),
       homeServicePreviewProvider.overrideWith(
           (ref, id) async => _services[id] ?? const <Service>[]),
+      browseServicesProvider.overrideWith(
+          (ref, id) async => id == null
+              ? _services.values.expand((l) => l).toList()
+              : _services[id] ?? const <Service>[]),
       categoryServicesPageProvider.overrideWith((ref, args) async =>
           (items: _services[args.categoryId] ?? const <Service>[], hasMore: false)),
       serviceDetailProvider.overrideWith((ref, id) async => _byId(id)!),

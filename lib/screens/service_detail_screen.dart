@@ -20,11 +20,25 @@ import 'booking/address_select_screen.dart';
 import 'booking/product_select_screen.dart';
 import '../widgets/state_views.dart';
 import '../storefront/pricing.dart';
-import '../storefront/store_providers.dart' show recentlyViewedProvider;
+import '../storefront/service_groups.dart';
+import '../storefront/store_defaults.dart' show StoreBrands;
+import '../storefront/store_providers.dart'
+    show recentlyViewedProvider, serviceLookProvider;
+import '../storefront/store_theme.dart';
+import '../storefront/widgets/store_header.dart' show BrandMark;
+import '../storefront/widgets/store_kit.dart' show ServiceArt;
 
+/// One service: photos, price and options, what's included, coverage check
+/// and the Book button. The page wears its brand's theme — ClapPro amber,
+/// HiGlow olive and gold, otherwise the CityCalls dark and lime — taken from
+/// that brand tab's theme in admin.
 class ServiceDetailScreen extends ConsumerStatefulWidget {
   final String serviceId;
-  const ServiceDetailScreen({super.key, required this.serviceId});
+
+  /// The service as a list already had it, so the page (and its colours)
+  /// show straight away while the full record loads.
+  final Service? initial;
+  const ServiceDetailScreen({super.key, required this.serviceId, this.initial});
 
   @override
   ConsumerState<ServiceDetailScreen> createState() =>
@@ -33,6 +47,60 @@ class ServiceDetailScreen extends ConsumerStatefulWidget {
 
 // Where the PIN code being checked came from.
 enum _PinSource { current, saved, manual }
+
+const _kTitle = Color(0xFF0F172A);
+const _kBody = Color(0xFF475569);
+const _kMuted = Color(0xFF64748B);
+const _kFaint = Color(0xFF94A3B8);
+const _kGreen = Color(0xFF16A34A);
+
+/// Colours for one service page, worked out from its brand theme.
+class _Look {
+  final StoreTheme theme;
+  final String? brand;
+  const _Look(this.theme, this.brand);
+
+  Color get page => theme.page;
+  Color get accent => theme.accent;
+
+  /// Headings: the theme's dark brand ink (deep olive on HiGlow, brown on
+  /// ClapPro), never lighter than readable.
+  Color get title =>
+      theme.panelTitle.computeLuminance() < 0.2 ? theme.panelTitle : _kTitle;
+
+  /// The accent, darkened enough to read on the light page.
+  Color get ink {
+    if (theme.accent.computeLuminance() < 0.3) return theme.accent;
+    final hsl = HSLColor.fromColor(theme.accent);
+    return hsl.withLightness(hsl.lightness.clamp(0.0, 0.34)).toColor();
+  }
+
+  Color get soft =>
+      Color.alphaBlend(theme.accent.withValues(alpha: 0.14), Colors.white);
+  Color get line => Color.alphaBlend(
+    theme.accent.withValues(alpha: 0.22),
+    const Color(0xFFE8EAED),
+  );
+
+  /// Main button: the dark brand colour with accent text on dark themes
+  /// (HiGlow, CityCalls), the accent itself on light ones (ClapPro).
+  Color get ctaBg => theme.darkHeader ? theme.headerTop : theme.accent;
+  Color get ctaFg => theme.darkHeader ? theme.accent : theme.onAccent;
+
+  String get brandName => StoreBrands.label(brand ?? StoreBrands.all);
+}
+
+class _LookScope extends InheritedWidget {
+  final _Look look;
+  const _LookScope({required this.look, required super.child});
+
+  static _Look of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_LookScope>()!.look;
+
+  @override
+  bool updateShouldNotify(_LookScope old) =>
+      old.look.theme != look.theme || old.look.brand != look.brand;
+}
 
 class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
   final _pinCodeController = TextEditingController();
@@ -48,6 +116,7 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
   bool _userPicked = false;
   // Admin-set price option (e.g. "2 BHK") the customer picked.
   String? _optionKey;
+  _Look _look = const _Look(StoreThemes.classic, null);
 
   @override
   void initState() {
@@ -154,7 +223,10 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final service = ref.watch(serviceDetailProvider(widget.serviceId));
+    final async = ref.watch(serviceDetailProvider(widget.serviceId));
+    final s = async.valueOrNull ?? widget.initial;
+    final look = ref.watch(serviceLookProvider(s?.categoryId));
+    _look = _Look(look.theme, look.brand);
     final media = ref.watch(serviceMediaProvider(widget.serviceId));
     final catalogRepo = ref.read(catalogRepositoryProvider);
     final files = media.valueOrNull ?? const <MediaFile>[];
@@ -164,221 +236,249 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
         .toList();
     final videos = files.where((f) => f.isVideo).toList();
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
-      child: Scaffold(
-        backgroundColor: _kBg,
-        body: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                child: Row(
+    return _LookScope(
+      look: _look,
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: _look.theme.darkHeader
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          backgroundColor: _look.page,
+          body: s == null
+              ? Column(
                   children: [
-                    _RoundButton(
-                      icon: Icons.arrow_back_rounded,
-                      onTap: () => Navigator.pop(context),
+                    _HeaderBand(
+                      serviceId: widget.serviceId,
+                      overlap: 0,
+                      child: const SizedBox(height: 18),
                     ),
-                    const Expanded(
-                      child: Text(
-                        'Service Details',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F172A),
-                        ),
-                      ),
+                    Expanded(
+                      child: async.hasError
+                          ? Center(
+                              child: AppErrorView(
+                                error: async.error!,
+                                onRetry: () => ref.invalidate(
+                                  serviceDetailProvider(widget.serviceId),
+                                ),
+                              ),
+                            )
+                          : Center(
+                              child: CircularProgressIndicator(
+                                color: _look.ink,
+                              ),
+                            ),
                     ),
-                    _FavouriteButton(serviceId: widget.serviceId),
                   ],
-                ),
-              ),
-              Expanded(
-                child: service.when(
-                  data: (s) => SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _HeroGallery(
+                )
+              : CustomScrollView(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: _HeaderBand(
+                        serviceId: widget.serviceId,
+                        child: _HeroGallery(
                           service: s,
                           imageUrls: imageUrls,
                           loading: media.isLoading,
                         ),
-                        const SizedBox(height: 18),
-                        _buildHeader(s),
-                        if (_buildStats(s) case final stats?) ...[
-                          const SizedBox(height: 16),
-                          stats,
-                        ],
-                        if (s.description != null &&
-                            s.description!.trim().isNotEmpty) ...[
-                          const SizedBox(height: 20),
-                          const _SectionTitle('About this service'),
-                          const SizedBox(height: 8),
-                          _Card(
-                            child: Text(
-                              s.description!,
-                              style: const TextStyle(
-                                color: Color(0xFF475569),
-                                fontSize: 13.5,
-                                height: 1.55,
-                              ),
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 20),
-                        const _SectionTitle('Why book with CityCalls'),
-                        const SizedBox(height: 8),
-                        _buildAssurances(s),
-                        const SizedBox(height: 20),
-                        const _SectionTitle('Check availability'),
-                        const SizedBox(height: 8),
-                        _buildCoverageCard(),
-                        if (videos.isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          MediaGallerySection(
-                            media: videos,
-                            resolveUrl: catalogRepo.resolveMediaUrl,
-                          ),
-                        ],
-                        const SizedBox(height: 8),
-                      ],
-                    ),
-                  ),
-                  loading: () => const Center(
-                    child: CircularProgressIndicator(color: _kGreen),
-                  ),
-                  error: (err, _) => Center(
-                    child: AppErrorView(
-                      error: err,
-                      onRetry: () => ref.invalidate(
-                        serviceDetailProvider(widget.serviceId),
                       ),
                     ),
-                  ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                      sliver: SliverList.list(
+                        children: [
+                          _buildHeader(s),
+                          if (_buildStats(s) case final stats?) ...[
+                            const SizedBox(height: 18),
+                            stats,
+                          ],
+                          if (s.description != null &&
+                              s.description!.trim().isNotEmpty) ...[
+                            const SizedBox(height: 24),
+                            const _SectionTitle('About this service'),
+                            const SizedBox(height: 10),
+                            _Card(
+                              child: Text(
+                                s.description!,
+                                style: const TextStyle(
+                                  color: _kBody,
+                                  fontSize: 13.5,
+                                  height: 1.55,
+                                ),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 24),
+                          const _SectionTitle('How it works'),
+                          const SizedBox(height: 10),
+                          _buildSteps(s),
+                          const SizedBox(height: 24),
+                          _SectionTitle('Why book with ${_look.brandName}'),
+                          const SizedBox(height: 10),
+                          _buildAssurances(s),
+                          const SizedBox(height: 24),
+                          const _SectionTitle('Check availability'),
+                          const SizedBox(height: 10),
+                          _buildCoverageCard(),
+                          if (videos.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            MediaGallerySection(
+                              media: videos,
+                              resolveUrl: catalogRepo.resolveMediaUrl,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
+          bottomNavigationBar: s == null ? null : _buildBottomBar(s),
         ),
-        bottomNavigationBar: service.hasValue
-            ? _buildBottomBar(service.value!)
-            : null,
       ),
     );
   }
 
+  /// Sub-category the app lists this service under ("Facials & cleanup").
+  String? _groupLabel(Service s) {
+    final top = ref.watch(serviceCategoriesProvider).valueOrNull ?? const [];
+    final category = top.where((c) => c.id == s.categoryId).firstOrNull;
+    if (category == null) return null;
+    final groups = groupServices(
+      [s],
+      category: category,
+      allCategories:
+          ref.watch(allServiceCategoriesProvider).valueOrNull ?? const [],
+    );
+    final g = groups.firstOrNull;
+    return g == null || g.key == 'more' ? null : g.label;
+  }
+
   Widget _buildHeader(Service s) {
+    final look = _look;
+    final price = PriceInfo.of(s.pricing, optionKey: _optionKey);
+    final group = _groupLabel(s);
+    final duration = _durationLabel(s.expectedDurationMinutes);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Wrap(
-          spacing: 8,
+          spacing: 6,
           runSpacing: 6,
           children: [
-            const _Chip(
-              icon: Icons.verified_rounded,
-              label: 'Verified Experts',
-              color: _kGreen,
+            _Pill(
+              background: look.theme.tag,
+              foreground: look.theme.onTag,
+              icon: look.brand == StoreBrands.hiGlow
+                  ? Icons.auto_awesome_rounded
+                  : look.brand == StoreBrands.clapPro
+                  ? Icons.bolt_rounded
+                  : Icons.verified_rounded,
+              label: look.brandName,
             ),
-            if (s.warrantyPeriodDays > 0)
-              _Chip(
-                icon: Icons.shield_outlined,
-                label: '${s.warrantyPeriodDays} days warranty',
-                color: const Color(0xFF2563EB),
-              ),
+            if (group != null)
+              _Pill(background: look.soft, foreground: look.ink, label: group),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Text(
           s.name,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: Color(0xFF0F172A),
-            height: 1.25,
-            letterSpacing: -0.3,
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w900,
+            color: look.title,
+            height: 1.2,
+            letterSpacing: -0.5,
           ),
         ),
-        const SizedBox(height: 8),
-        Builder(
-          builder: (context) {
-            final price = PriceInfo.of(s.pricing, optionKey: _optionKey);
-            return Wrap(
-              crossAxisAlignment: WrapCrossAlignment.end,
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                if (price.lead.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: Text(
-                      price.lead,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF64748B),
-                      ),
-                    ),
-                  ),
-                Text(
-                  price.display,
+        const SizedBox(height: 10),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.end,
+          spacing: 7,
+          runSpacing: 4,
+          children: [
+            if (price.lead.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 3),
+                child: Text(
+                  price.lead,
+                  style: const TextStyle(fontSize: 11.5, color: _kMuted),
+                ),
+              ),
+            Text(
+              price.display,
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w900,
+                color: _kTitle,
+                height: 1,
+                letterSpacing: -0.4,
+              ),
+            ),
+            if (price.hasDiscount) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(
+                  price.compareAtDisplay,
                   style: const TextStyle(
-                    fontSize: 19,
+                    fontSize: 13,
+                    color: _kFaint,
+                    decoration: TextDecoration.lineThrough,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8F5E9),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  '${price.percentOff}% OFF',
+                  style: const TextStyle(
+                    fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    color: _kGreen,
-                    height: 1,
+                    color: Color(0xFF15803D),
                   ),
                 ),
-                if (price.hasDiscount) ...[
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 1),
-                    child: Text(
-                      price.compareAtDisplay,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: Color(0xFF94A3B8),
-                        decoration: TextDecoration.lineThrough,
-                      ),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE8F0FE),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    child: Text(
-                      '${price.savingsDisplay} · ${price.percentOff}%',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF2563EB),
-                      ),
-                    ),
-                  ),
-                ],
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 2),
-                  child: Text(
-                    price.caption,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF64748B),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
+              ),
+            ],
+          ],
+        ),
+        if (price.caption.isNotEmpty) ...[
+          const SizedBox(height: 5),
+          Text(
+            price.caption,
+            style: const TextStyle(fontSize: 11.5, color: _kMuted),
+          ),
+        ],
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            if (duration.isNotEmpty)
+              _InfoChip(icon: Icons.schedule_rounded, label: duration),
+            if (s.warrantyPeriodDays > 0)
+              _InfoChip(
+                icon: Icons.shield_outlined,
+                label: '${s.warrantyPeriodDays}-day warranty',
+              ),
+            const _InfoChip(
+              icon: Icons.directions_car_outlined,
+              label: 'No visiting charge',
+            ),
+          ],
         ),
         if (s.pricing.options.isNotEmpty) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
+          Text(
+            'Choose your size',
+            style: TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w800,
+              color: look.title,
+            ),
+          ),
+          const SizedBox(height: 8),
           _OptionPicker(
             options: s.pricing.options,
             selected: _optionKey,
@@ -391,85 +491,190 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
 
   Widget? _buildStats(Service s) {
     final estimate = s.pricing.mode == 'ESTIMATE';
+    final hourly = s.pricing.mode == 'HOURLY';
     final tiles = <Widget>[
       if (estimate && s.pricing.serviceCharge > 0)
         _StatTile(
           icon: Icons.handyman_rounded,
-          color: const Color(0xFF9333EA),
           value: formatRupees(s.pricing.serviceCharge),
           label: 'Service charge',
+        )
+      else if (hourly)
+        const _StatTile(
+          icon: Icons.timer_outlined,
+          value: 'Hourly',
+          label: 'Pay for time used',
         ),
       const _StatTile(
         icon: Icons.directions_car_rounded,
-        color: Color(0xFF16A34A),
         value: 'FREE',
         label: 'Visiting charge',
       ),
       if (estimate)
         const _StatTile(
           icon: Icons.settings_suggest_rounded,
-          color: Color(0xFFF97316),
           value: 'On approval',
           label: 'Parts, if needed',
         )
       else
         const _StatTile(
           icon: Icons.lock_rounded,
-          color: Color(0xFF2563EB),
           value: 'Fixed',
           label: 'No hidden costs',
         ),
     ];
-    if (tiles.isEmpty) return null;
     return Row(
       children: [
         for (int i = 0; i < tiles.length; i++) ...[
-          if (i > 0) const SizedBox(width: 10),
+          if (i > 0) const SizedBox(width: 8),
           Expanded(child: tiles[i]),
         ],
       ],
     );
   }
 
+  Widget _buildSteps(Service s) {
+    final steps = switch ((s.pricing.mode, _look.brand)) {
+      ('ESTIMATE', _) => const [
+        (Icons.event_available_rounded, 'Book a visit', 'Pick a slot'),
+        (Icons.engineering_rounded, 'Expert checks', 'Parts quote you approve'),
+        (Icons.payments_outlined, 'Pay after', 'Only for what is done'),
+      ],
+      ('HOURLY', _) => const [
+        (Icons.timer_outlined, 'Choose hours', 'And how many helpers'),
+        (Icons.directions_walk_rounded, 'Helper arrives', 'On your slot'),
+        (Icons.payments_outlined, 'Pay by the hour', 'Online or after'),
+      ],
+      (_, StoreBrands.hiGlow) => const [
+        (Icons.event_available_rounded, 'Pick a slot', 'Today or later'),
+        (
+          Icons.face_retouching_natural_rounded,
+          'Expert at home',
+          'Sealed, single-use kit',
+        ),
+        (Icons.payments_outlined, 'Pay your way', 'Online or after'),
+      ],
+      _ => const [
+        (Icons.event_available_rounded, 'Pick a slot', 'Today or later'),
+        (
+          Icons.home_repair_service_rounded,
+          'Pro arrives',
+          'Verified and trained',
+        ),
+        (Icons.payments_outlined, 'Pay your way', 'Online or after'),
+      ],
+    };
+    // Same height for all three cards, whatever their text wraps to.
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (int i = 0; i < steps.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: _StepCard(
+                number: i + 1,
+                icon: steps[i].$1,
+                title: steps[i].$2,
+                subtitle: steps[i].$3,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildAssurances(Service s) {
-    final items = [
-      (
-        Icons.verified_user_outlined,
-        'Background-verified professionals',
-        'Trained, ID-checked experts only',
-      ),
-      (
-        Icons.receipt_long_outlined,
-        'Transparent pricing',
-        s.pricing.mode == 'ESTIMATE'
-            ? 'No visiting charge · parts only after your approval'
-            : 'No visiting charge · pay online or after service',
-      ),
-      (
-        Icons.shield_outlined,
-        s.warrantyPeriodDays > 0
-            ? '${s.warrantyPeriodDays}-day service warranty'
-            : 'Quality assured',
-        'Free re-visit if the issue comes back',
-      ),
-    ];
+    final look = _look;
+    final estimate = s.pricing.mode == 'ESTIMATE';
+    final warranty = s.warrantyPeriodDays > 0
+        ? '${s.warrantyPeriodDays}-day service warranty'
+        : 'Quality assured';
+    final items = switch (look.brand) {
+      StoreBrands.hiGlow => [
+        (
+          Icons.workspace_premium_outlined,
+          'Certified beauty experts',
+          'Trained, ID-checked professionals',
+        ),
+        (
+          Icons.inventory_2_outlined,
+          'Salon-grade products',
+          'Branded, sealed and single-use kits',
+        ),
+        (
+          Icons.clean_hands_outlined,
+          'Hygiene first',
+          'Fresh towels, sanitised tools',
+        ),
+        (
+          Icons.receipt_long_outlined,
+          'Fixed, honest price',
+          'No visiting charge · pay online or after',
+        ),
+      ],
+      StoreBrands.clapPro => [
+        (
+          Icons.verified_user_outlined,
+          'Verified helpers',
+          'Background-checked and trained',
+        ),
+        (
+          Icons.bolt_rounded,
+          'Quick slots',
+          'Book for today, by the hour or package',
+        ),
+        (
+          Icons.receipt_long_outlined,
+          'Clear pricing',
+          'No visiting charge · pay online or after',
+        ),
+        (
+          Icons.sentiment_satisfied_alt_rounded,
+          'Happiness promise',
+          'Not right? We send someone again',
+        ),
+      ],
+      _ => [
+        (
+          Icons.verified_user_outlined,
+          'Background-verified professionals',
+          'Trained, ID-checked experts only',
+        ),
+        (
+          Icons.receipt_long_outlined,
+          'Transparent pricing',
+          estimate
+              ? 'No visiting charge · parts only after your approval'
+              : 'No visiting charge · pay online or after service',
+        ),
+        (
+          Icons.shield_outlined,
+          warranty,
+          'Free re-visit if the issue comes back',
+        ),
+      ],
+    };
     return _Card(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       child: Column(
         children: [
           for (int i = 0; i < items.length; i++) ...[
-            if (i > 0) const Divider(height: 1, color: Color(0xFFF1F5F9)),
+            if (i > 0)
+              Divider(height: 1, color: look.line.withValues(alpha: 0.5)),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
+              padding: const EdgeInsets.symmetric(vertical: 11),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
-                      color: _kGreen.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
+                      color: look.soft,
+                      borderRadius: BorderRadius.circular(11),
                     ),
-                    child: Icon(items[i].$1, color: _kGreen, size: 18),
+                    child: Icon(items[i].$1, color: look.ink, size: 19),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -487,10 +692,7 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                         const SizedBox(height: 2),
                         Text(
                           items[i].$3,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF64748B),
-                          ),
+                          style: const TextStyle(fontSize: 12, color: _kMuted),
                         ),
                       ],
                     ),
@@ -573,6 +775,7 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
   }
 
   Widget _buildCoverageCard() {
+    final look = _look;
     final coverage = _coverage;
     return _Card(
       child: Column(
@@ -580,7 +783,7 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
         children: [
           const Text(
             'Check if we serve your area - use where you are, a saved address, or another PIN code.',
-            style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+            style: TextStyle(fontSize: 12.5, color: _kMuted),
           ),
           const SizedBox(height: 12),
           _buildPinSources(),
@@ -588,11 +791,11 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
             children: [
               Expanded(
                 child: Container(
-                  height: 40,
+                  height: 42,
                   decoration: BoxDecoration(
                     color: const Color(0xFFF8FAFC),
                     border: Border.all(color: const Color(0xFFE2E8F0)),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(11),
                   ),
                   child: TextField(
                     controller: _pinCodeController,
@@ -603,26 +806,26 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                       fontWeight: FontWeight.w700,
                       letterSpacing: 1.5,
                     ),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       border: InputBorder.none,
                       hintText: 'PIN code',
-                      hintStyle: TextStyle(
+                      hintStyle: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
                         letterSpacing: 0,
-                        color: Color(0xFF94A3B8),
+                        color: _kFaint,
                       ),
                       prefixIcon: Icon(
                         Icons.location_on_outlined,
-                        color: _kGreen,
+                        color: look.ink,
                         size: 18,
                       ),
-                      prefixIconConstraints: BoxConstraints(
+                      prefixIconConstraints: const BoxConstraints(
                         minWidth: 38,
                         minHeight: 38,
                       ),
                       isDense: true,
-                      contentPadding: EdgeInsets.symmetric(vertical: 10),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 11),
                       counterText: '',
                     ),
                     onChanged: (value) {
@@ -642,32 +845,32 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
               ),
               const SizedBox(width: 10),
               SizedBox(
-                height: 40,
+                height: 42,
                 child: ElevatedButton(
                   onPressed: _checking ? null : _checkCoverage,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _kGreen,
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: _kGreen.withValues(alpha: 0.6),
+                    backgroundColor: look.ctaBg,
+                    foregroundColor: look.ctaFg,
+                    disabledBackgroundColor: look.ctaBg.withValues(alpha: 0.6),
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(horizontal: 18),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(11),
                     ),
                   ),
                   child: _checking
-                      ? const SizedBox(
+                      ? SizedBox(
                           height: 16,
                           width: 16,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.white,
+                            color: look.ctaFg,
                           ),
                         )
                       : const Text(
                           'Check',
                           style: TextStyle(
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                             fontSize: 13.5,
                           ),
                         ),
@@ -677,10 +880,7 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
           ),
           if (_pinSourceNote() case final note?) ...[
             const SizedBox(height: 8),
-            Text(
-              note,
-              style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
-            ),
+            Text(note, style: const TextStyle(color: _kFaint, fontSize: 11.5)),
           ],
           if (_checkError != null) ...[
             const SizedBox(height: 10),
@@ -792,47 +992,62 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
     );
   }
 
-  Future<String?> _pickOption(Service s) => showModalBottomSheet<String>(
-    context: context,
-    backgroundColor: Colors.white,
-    showDragHandle: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
-    builder: (sheetContext) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Choose your size',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+  Future<String?> _pickOption(Service s) {
+    final look = _look;
+    return showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      // The sheet sits outside this page, so it gets the page's colours here.
+      builder: (sheetContext) => _LookScope(
+        look: look,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Choose your size',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: look.title,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${s.name} · fixed price, no visiting charge',
+                  style: const TextStyle(fontSize: 12.5, color: _kMuted),
+                ),
+                const SizedBox(height: 14),
+                _OptionPicker(
+                  options: s.pricing.options,
+                  selected: _optionKey,
+                  onSelected: (key) => Navigator.of(sheetContext).pop(key),
+                ),
+              ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              '${s.name} · fixed price, no visiting charge',
-              style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
-            ),
-            const SizedBox(height: 14),
-            _OptionPicker(
-              options: s.pricing.options,
-              selected: _optionKey,
-              onSelected: (key) => Navigator.of(sheetContext).pop(key),
-            ),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _buildBottomBar(Service s) {
+    final look = _look;
     final canBook = _coverage?.serviceable == true;
     final price = PriceInfo.of(s.pricing, optionKey: _optionKey);
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
+        border: Border(
+          top: BorderSide(color: look.line.withValues(alpha: 0.6)),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.06),
@@ -843,7 +1058,7 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
       ),
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
           child: Row(
             children: [
               Column(
@@ -857,8 +1072,8 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                         price.display,
                         style: const TextStyle(
                           fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF0F172A),
+                          fontWeight: FontWeight.w900,
+                          color: _kTitle,
                         ),
                       ),
                       if (price.hasDiscount) ...[
@@ -869,7 +1084,7 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                             price.compareAtDisplay,
                             style: const TextStyle(
                               fontSize: 12,
-                              color: Color(0xFF94A3B8),
+                              color: _kFaint,
                               decoration: TextDecoration.lineThrough,
                             ),
                           ),
@@ -884,35 +1099,37 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
                               ? price.lead
                               : price.caption)
                         : 'Check PIN code to book',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: Color(0xFF64748B),
-                    ),
+                    style: const TextStyle(fontSize: 11.5, color: _kMuted),
                   ),
                 ],
               ),
               const SizedBox(width: 16),
               Expanded(
                 child: SizedBox(
-                  height: 42,
+                  height: 46,
                   child: ElevatedButton.icon(
                     onPressed: canBook ? () => _startBooking(s) : null,
-                    icon: const Icon(Icons.calendar_month_rounded, size: 16),
+                    icon: const Icon(Icons.calendar_month_rounded, size: 17),
                     label: const Text(
                       'Book Now',
                       style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _kGreen,
-                      foregroundColor: Colors.white,
-                      disabledBackgroundColor: const Color(0xFFCBD5E1),
-                      disabledForegroundColor: Colors.white,
+                      backgroundColor: look.ctaBg,
+                      foregroundColor: look.ctaFg,
+                      disabledBackgroundColor: Color.alphaBlend(
+                        look.ctaBg.withValues(alpha: 0.28),
+                        Colors.white,
+                      ),
+                      disabledForegroundColor: look.ctaFg.withValues(
+                        alpha: 0.55,
+                      ),
                       elevation: 0,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(13),
                       ),
                     ),
                   ),
@@ -924,6 +1141,119 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
       ),
     );
   }
+}
+
+String _durationLabel(int minutes) {
+  if (minutes <= 0) return '';
+  if (minutes < 60) return '$minutes min';
+  final h = minutes ~/ 60, m = minutes % 60;
+  return m == 0 ? (h == 1 ? '1 hr' : '$h hrs') : '$h hr $m min';
+}
+
+/// Brand-coloured band behind the top bar and the top of the photo card.
+class _HeaderBand extends StatelessWidget {
+  final String serviceId;
+  final Widget child;
+
+  /// How far the child hangs below the band.
+  final double overlap;
+  const _HeaderBand({
+    required this.serviceId,
+    required this.child,
+    this.overlap = 72,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final look = _LookScope.of(context);
+    final t = look.theme;
+    final blob = t.darkHeader
+        ? t.accent.withValues(alpha: 0.16)
+        : Colors.white.withValues(alpha: 0.3);
+    return Stack(
+      children: [
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: overlap,
+          child: ClipRRect(
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(28),
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [t.headerTop, t.headerBottom],
+                ),
+              ),
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: -46,
+                    top: -34,
+                    child: _Blob(size: 170, color: blob),
+                  ),
+                  Positioned(
+                    left: -30,
+                    bottom: 18,
+                    child: _Blob(size: 96, color: blob),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Column(
+          children: [
+            SizedBox(height: MediaQuery.paddingOf(context).top),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+              child: Row(
+                children: [
+                  _RoundButton(
+                    icon: Icons.arrow_back_rounded,
+                    onTap: () => Navigator.pop(context),
+                  ),
+                  Expanded(
+                    child: Center(
+                      child: BrandMark(
+                        brandId: look.brand ?? StoreBrands.all,
+                        label: 'CityCalls',
+                        color: t.onHeader,
+                        iconColor: t.darkHeader ? t.accent : t.onHeader,
+                        size: 16,
+                      ),
+                    ),
+                  ),
+                  _FavouriteButton(serviceId: serviceId),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: child,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _Blob extends StatelessWidget {
+  final double size;
+  final Color color;
+  const _Blob({required this.size, required this.color});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+  );
 }
 
 class _SourceChip extends StatelessWidget {
@@ -940,36 +1270,31 @@ class _SourceChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final look = _LookScope.of(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFF0FDF4) : Colors.white,
+          color: selected ? look.soft : Colors.white,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected ? _kGreen : const Color(0xFFE2E8F0),
+            color: selected ? look.ink : const Color(0xFFE2E8F0),
             width: selected ? 1.5 : 1,
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: 15,
-              color: selected ? _kGreen : const Color(0xFF64748B),
-            ),
+            Icon(icon, size: 15, color: selected ? look.ink : _kMuted),
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
-                color: selected
-                    ? const Color(0xFF166534)
-                    : const Color(0xFF334155),
+                color: selected ? look.ink : const Color(0xFF334155),
               ),
             ),
           ],
@@ -978,9 +1303,6 @@ class _SourceChip extends StatelessWidget {
     );
   }
 }
-
-const _kGreen = Color(0xFF16A34A);
-const _kBg = Color(0xFFF8FAFC);
 
 // Photo carousel in a rounded card. Each photo fills the whole frame (cover,
 // no empty margins) and the carousel auto-advances when there are several.
@@ -1047,14 +1369,9 @@ class _HeroGalleryState extends State<_HeroGallery> {
 
   @override
   Widget build(BuildContext context) {
+    final look = _LookScope.of(context);
     final urls = widget.imageUrls;
-    const fallback = Center(
-      child: Icon(
-        Icons.home_repair_service_rounded,
-        color: Color(0xFF86EFAC),
-        size: 72,
-      ),
-    );
+    final fallback = ServiceArt(seed: widget.service.name, iconSize: 72);
 
     return Column(
       children: [
@@ -1064,29 +1381,29 @@ class _HeroGalleryState extends State<_HeroGallery> {
             decoration: BoxDecoration(
               color: const Color(0xFFF1F5F9),
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: Colors.white, width: 2),
+              border: Border.all(color: Colors.white, width: 3),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.12),
-                  blurRadius: 24,
-                  offset: const Offset(0, 12),
+                  color: Colors.black.withValues(alpha: 0.16),
+                  blurRadius: 26,
+                  offset: const Offset(0, 14),
                 ),
               ],
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(21),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
                   urls.isEmpty
                       ? (widget.loading
-                            ? const Center(
+                            ? Center(
                                 child: SizedBox(
                                   width: 22,
                                   height: 22,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    color: _kGreen,
+                                    color: look.ink,
                                   ),
                                 ),
                               )
@@ -1102,6 +1419,29 @@ class _HeroGalleryState extends State<_HeroGallery> {
                             child: _FullPhoto(url: urls[i], fallback: fallback),
                           ),
                         ),
+                  if (urls.length > 1)
+                    Positioned(
+                      right: 10,
+                      bottom: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.55),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          '${_index + 1}/${urls.length}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -1119,7 +1459,7 @@ class _HeroGalleryState extends State<_HeroGallery> {
                 width: active ? 18 : 6,
                 height: 6,
                 decoration: BoxDecoration(
-                  color: active ? _kGreen : const Color(0xFFCBD5E1),
+                  color: active ? look.ink : const Color(0xFFCBD5E1),
                   borderRadius: BorderRadius.circular(6),
                 ),
               );
@@ -1141,6 +1481,7 @@ class _FullPhoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final look = _LookScope.of(context);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -1158,13 +1499,13 @@ class _FullPhoto extends StatelessWidget {
           fit: BoxFit.contain,
           loadingBuilder: (_, child, progress) => progress == null
               ? child
-              : const Center(
+              : Center(
                   child: SizedBox(
                     width: 22,
                     height: 22,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: _kGreen,
+                      color: look.ink,
                     ),
                   ),
                 ),
@@ -1175,6 +1516,7 @@ class _FullPhoto extends StatelessWidget {
   }
 }
 
+/// Round button on the coloured band.
 class _RoundButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
@@ -1182,15 +1524,16 @@ class _RoundButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = _LookScope.of(context).theme;
     return Material(
-      color: Colors.white,
-      shape: const CircleBorder(side: BorderSide(color: Color(0xFFE2E8F0))),
+      color: t.onHeader.withValues(alpha: 0.14),
+      shape: const CircleBorder(),
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(9),
-          child: Icon(icon, size: 20, color: const Color(0xFF0F172A)),
+          child: Icon(icon, size: 20, color: t.onHeader),
         ),
       ),
     );
@@ -1204,15 +1547,12 @@ class _FavouriteButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = _LookScope.of(context).theme;
     final isFav =
         ref.watch(favouritesProvider).valueOrNull?.contains(serviceId) ?? false;
     return Material(
-      color: isFav ? const Color(0xFFFEF2F2) : Colors.white,
-      shape: CircleBorder(
-        side: BorderSide(
-          color: isFav ? const Color(0xFFFECACA) : const Color(0xFFE2E8F0),
-        ),
-      ),
+      color: isFav ? Colors.white : t.onHeader.withValues(alpha: 0.14),
+      shape: const CircleBorder(),
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: () async {
@@ -1251,7 +1591,7 @@ class _FavouriteButton extends ConsumerWidget {
               isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
               key: ValueKey(isFav),
               size: 20,
-              color: isFav ? const Color(0xFFEF4444) : const Color(0xFF0F172A),
+              color: isFav ? const Color(0xFFEF4444) : t.onHeader,
             ),
           ),
         ),
@@ -1267,16 +1607,17 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final look = _LookScope.of(context);
     return Container(
       padding: padding,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFF1F5F9)),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: look.line.withValues(alpha: 0.55)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
+            blurRadius: 12,
             offset: const Offset(0, 4),
           ),
         ],
@@ -1286,49 +1627,107 @@ class _Card extends StatelessWidget {
   }
 }
 
+/// Section heading with a short accent bar.
 class _SectionTitle extends StatelessWidget {
   final String text;
   const _SectionTitle(this.text);
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(
-        fontSize: 16,
-        fontWeight: FontWeight.w800,
-        color: Color(0xFF0F172A),
-        letterSpacing: -0.2,
-      ),
+    final look = _LookScope.of(context);
+    return Row(
+      children: [
+        Container(
+          width: 4,
+          height: 18,
+          decoration: BoxDecoration(
+            color: look.accent,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 16.5,
+              fontWeight: FontWeight.w800,
+              color: look.title,
+              letterSpacing: -0.2,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
 
-class _Chip extends StatelessWidget {
+class _Pill extends StatelessWidget {
+  final Color background;
+  final Color foreground;
+  final IconData? icon;
+  final String label;
+  const _Pill({
+    required this.background,
+    required this.foreground,
+    required this.label,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+    decoration: BoxDecoration(
+      color: background,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 12.5, color: foreground),
+          const SizedBox(width: 4),
+        ],
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w800,
+            color: foreground,
+            letterSpacing: 0.1,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _InfoChip extends StatelessWidget {
   final IconData icon;
   final String label;
-  final Color color;
-  const _Chip({required this.icon, required this.label, required this.color});
+  const _InfoChip({required this.icon, required this.label});
 
   @override
   Widget build(BuildContext context) {
+    final look = _LookScope.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(20),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: look.line.withValues(alpha: 0.7)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: color),
-          const SizedBox(width: 4),
+          Icon(icon, size: 13.5, color: look.ink),
+          const SizedBox(width: 5),
           Text(
             label,
-            style: TextStyle(
-              fontSize: 11,
+            style: const TextStyle(
+              fontSize: 11.5,
               fontWeight: FontWeight.w700,
-              color: color,
+              color: Color(0xFF334155),
             ),
           ),
         ],
@@ -1377,9 +1776,10 @@ class _OptionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final look = _LookScope.of(context);
     final mrp = option.mrp;
     return Material(
-      color: selected ? const Color(0xFFF0FDF4) : Colors.white,
+      color: selected ? look.soft : Colors.white,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,
@@ -1391,7 +1791,7 @@ class _OptionCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: selected ? _kGreen : const Color(0xFFE2E8F0),
+              color: selected ? look.ink : const Color(0xFFE2E8F0),
               width: selected ? 1.6 : 1,
             ),
           ),
@@ -1406,17 +1806,13 @@ class _OptionCard extends StatelessWidget {
                     option.label,
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: selected ? _kGreen : const Color(0xFF0F172A),
+                      fontWeight: FontWeight.w800,
+                      color: selected ? look.ink : _kTitle,
                     ),
                   ),
                   if (selected) ...[
                     const SizedBox(width: 4),
-                    const Icon(
-                      Icons.check_circle_rounded,
-                      size: 14,
-                      color: _kGreen,
-                    ),
+                    Icon(Icons.check_circle_rounded, size: 14, color: look.ink),
                   ],
                 ],
               ),
@@ -1430,7 +1826,7 @@ class _OptionCard extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF0F172A),
+                      color: _kTitle,
                     ),
                   ),
                   if (mrp != null) ...[
@@ -1439,7 +1835,7 @@ class _OptionCard extends StatelessWidget {
                       formatRupees(mrp),
                       style: const TextStyle(
                         fontSize: 11,
-                        color: Color(0xFF94A3B8),
+                        color: _kFaint,
                         decoration: TextDecoration.lineThrough,
                       ),
                     ),
@@ -1456,64 +1852,122 @@ class _OptionCard extends StatelessWidget {
 
 class _StatTile extends StatelessWidget {
   final IconData icon;
-  final Color color;
   final String value;
   final String label;
   const _StatTile({
     required this.icon,
-    required this.color,
     required this.value,
     required this.label,
   });
 
   @override
   Widget build(BuildContext context) {
+    final look = _LookScope.of(context);
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
       decoration: BoxDecoration(
-        color: Color.alphaBlend(color.withValues(alpha: 0.06), Colors.white),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.15)),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: look.line.withValues(alpha: 0.7)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F172A),
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    color: Color(0xFF64748B),
-                    height: 1.2,
-                  ),
-                ),
-              ],
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(color: look.soft, shape: BoxShape.circle),
+            child: Icon(icon, color: look.ink, size: 15),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: _kTitle,
+              height: 1.2,
             ),
           ),
-          const SizedBox(width: 4),
-          Container(
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
+          const SizedBox(height: 1),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 10.5, color: _kMuted, height: 1.2),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepCard extends StatelessWidget {
+  final int number;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  const _StepCard({
+    required this.number,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final look = _LookScope.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 11),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: look.line.withValues(alpha: 0.7)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 20,
+                height: 20,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: look.ctaBg,
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  '$number',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    color: look.ctaFg,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Icon(icon, size: 18, color: look.ink),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: _kTitle,
             ),
-            child: Icon(icon, color: color, size: 15),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 10.5, color: _kMuted, height: 1.3),
           ),
         ],
       ),

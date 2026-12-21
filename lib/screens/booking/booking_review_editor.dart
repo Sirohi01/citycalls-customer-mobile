@@ -125,10 +125,23 @@ class _BookingDetailsEditorState extends ConsumerState<_BookingDetailsEditor> {
     final draft = widget.draft;
     switch (widget.field) {
       case BookingReviewField.address:
-        Navigator.pop(
-          context,
-          draft.copyWith(address: _selectedAddress ?? _address),
-        );
+        final chosen = _selectedAddress ?? _address;
+        if (!addressIsComplete(chosen)) {
+          // No house / flat yet (e.g. booked from the current location):
+          // complete it, and update the saved address if it was one.
+          final customerId = (await ref.read(myProfileProvider.future)).id;
+          if (!mounted) return;
+          final fixed = await showAddBookingAddress(
+            context,
+            customerId,
+            prefill: chosen,
+            editAddressId: _selectedAddressId,
+          );
+          if (!mounted || fixed == null) return;
+          Navigator.pop(context, draft.copyWith(address: fixed));
+          return;
+        }
+        Navigator.pop(context, draft.copyWith(address: chosen));
         break;
       case BookingReviewField.symptoms:
         final options = ref

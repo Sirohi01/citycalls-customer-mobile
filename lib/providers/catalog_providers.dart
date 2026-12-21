@@ -8,9 +8,19 @@ final catalogRepositoryProvider = Provider<CatalogRepository>((ref) {
   return CatalogRepository(ref.watch(catalogApiClientProvider));
 });
 
-final serviceCategoriesProvider =
+/// Every active service category, sub-categories included. Refresh this
+/// one; [serviceCategoriesProvider] follows it.
+final allServiceCategoriesProvider =
     FutureProvider<List<ServiceCategory>>((ref) async {
   return ref.watch(catalogRepositoryProvider).listCategories();
+});
+
+/// Top-level categories only: tabs, rails, search and keyword lookups.
+/// Sub-categories just label groups inside a category's page.
+final serviceCategoriesProvider =
+    FutureProvider<List<ServiceCategory>>((ref) async {
+  final all = await ref.watch(allServiceCategoriesProvider.future);
+  return all.where((c) => c.isTopLevel).toList(growable: false);
 });
 final categoryServicesPageProvider = FutureProvider.autoDispose.family<
     ({List<Service> items, bool hasMore}),

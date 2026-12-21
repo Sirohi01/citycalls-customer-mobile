@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'api_client.dart';
 import 'device_name.dart';
@@ -15,6 +17,11 @@ class AuthRepository {
   final ApiClient _client;
   AuthRepository(this._client);
 
+  // Sent with every sign-in: a staff number (employee, technician, vendor
+  // staff) then gets a customer session for personal bookings and payments,
+  // not its staff role — see backend lib/customerPersona.ts.
+  static const customerApp = 'customer';
+
   Future<LoginResponse> login(String identifier, String password) async {
     try {
       final deviceName = await DeviceName.current();
@@ -22,6 +29,7 @@ class AuthRepository {
         'identifier': identifier,
         'password': password,
         'deviceName': deviceName,
+        'app': customerApp,
       });
       final loginResponse =
           LoginResponse.fromJson(res.data['data'] as Map<String, dynamic>);
@@ -88,6 +96,7 @@ class AuthRepository {
         'mobile': mobile,
         'otp': otp,
         'deviceName': deviceName,
+        'app': customerApp,
       });
       final loginResponse =
           LoginResponse.fromJson(res.data['data'] as Map<String, dynamic>);
@@ -121,5 +130,25 @@ class AuthRepository {
     }
     return AuthException(
         'Unable to reach the server. Please check your connection.', []);
+  }
+}
+
+// Whether a saved access token is a customer session. Sessions signed in
+// before the app sent [AuthRepository.customerApp] still carry a staff role
+// (and get "needs a customer account" at checkout), so the splash screen asks
+// those to sign in once more. Unreadable tokens count as fine — the server
+// remains the judge.
+bool isCustomerSessionToken(String? token) {
+  if (token == null) return true;
+  final parts = token.split('.');
+  if (parts.length != 3) return true;
+  try {
+    final claims = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
+    if (claims is! Map) return true;
+    final role = claims['role'];
+    return role == null || role == 'CUSTOMER' || role == 'BUSINESS_CUSTOMER';
+  } catch (_) {
+    return true;
   }
 }

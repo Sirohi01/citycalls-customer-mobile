@@ -144,17 +144,26 @@ class StoreSection {
     this.props = const {},
   });
 
-  String? titleFor(String themeId) => themedTitles[themeId] ?? title;
-  bool visibleFor(String themeId) =>
-      onlyThemes.isEmpty || onlyThemes.contains(themeId);
+  /// Title for the live theme: its own key first, then its built-in look
+  /// ("christmas" also covers an admin theme keyed "christmas-2026").
+  String? titleFor(StoreTheme theme) =>
+      themedTitles[theme.id] ??
+      (theme.baseId == null ? null : themedTitles[theme.baseId]) ??
+      title;
+  bool visibleFor(StoreTheme theme) =>
+      onlyThemes.isEmpty || onlyThemes.any(theme.answersTo);
 
   String? prop(String key) => props[key]?.toString();
   bool flag(String key) => props[key] == true;
   int intProp(String key, int fallback) =>
       (props[key] as num?)?.toInt() ?? fallback;
-  List<String> get keywords => (props['keywords'] as List? ?? const [])
-      .map((k) => k.toString().toLowerCase())
-      .toList();
+  /// Category keywords: a list (built-in layout) or "ac, air condition"
+  /// (typed in the admin panel).
+  List<String> get keywords {
+    final raw = props['keywords'];
+    final parts = raw is List ? raw.map((k) => k.toString()) : (raw?.toString() ?? '').split(',');
+    return parts.map((k) => k.trim().toLowerCase()).where((k) => k.isNotEmpty).toList();
+  }
 
   static StoreSection? fromJson(Map<String, dynamic> json) {
     final name = (json['type'] as String? ?? '').toLowerCase();

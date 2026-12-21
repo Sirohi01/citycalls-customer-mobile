@@ -2,7 +2,35 @@ import 'package:material_ui/material_ui.dart';
 
 /// Animated decorations a theme can draw over the header (see
 /// widgets/festive_effects.dart). Names match the server JSON values.
-enum FestiveEffect { snow, stars, fairyLights, confetti, tricolor, sparkles }
+enum FestiveEffect {
+  snow,
+  stars,
+  fairyLights,
+  confetti,
+  tricolor,
+  sparkles,
+  petals,
+  kites,
+  crescent,
+  fireworks,
+  diyas,
+  balloons,
+  hearts,
+  lanterns,
+  gulal,
+  garland,
+}
+
+extension FestiveEffectPlacement on FestiveEffect {
+  /// Drawn as their own strip under the header blocks (fairy lights,
+  /// tricolour, marigold toran, diyas) rather than over the address and
+  /// search bar.
+  bool get isBand =>
+      this == FestiveEffect.fairyLights ||
+      this == FestiveEffect.tricolor ||
+      this == FestiveEffect.garland ||
+      this == FestiveEffect.diyas;
+}
 
 FestiveEffect? _effectFromName(String name) {
   for (final e in FestiveEffect.values) {
@@ -33,6 +61,10 @@ String colorToHex(Color c) =>
 class StoreTheme {
   final String id;
   final String name;
+
+  /// The built-in look an admin theme starts from ("christmas" for a theme
+  /// keyed "christmas-2026"), so festival-only sections still match it.
+  final String? baseId;
 
   /// Header gradient, top to bottom (one colour = solid).
   final List<Color> header;
@@ -72,6 +104,7 @@ class StoreTheme {
   const StoreTheme({
     required this.id,
     required this.name,
+    this.baseId,
     required this.header,
     required this.onHeader,
     required this.accent,
@@ -99,6 +132,9 @@ class StoreTheme {
   Color get onPinnedBar =>
       darkPinnedBar ? Colors.white : const Color(0xFF0F172A);
 
+  /// True for this theme's own id or the built-in look it is based on.
+  bool answersTo(String key) => key == id || key == baseId;
+
   bool isLiveAt(DateTime t) =>
       (startsAt == null || !t.isBefore(startsAt!)) &&
       (endsAt == null || t.isBefore(endsAt!));
@@ -107,38 +143,40 @@ class StoreTheme {
     String? id,
     String? name,
     String? eyebrow,
+    List<FestiveEffect>? effects,
     DateTime? startsAt,
     DateTime? endsAt,
-  }) =>
-      StoreTheme(
-        id: id ?? this.id,
-        name: name ?? this.name,
-        header: header,
-        onHeader: onHeader,
-        accent: accent,
-        onAccent: onAccent,
-        surface: surface,
-        onSurface: onSurface,
-        tag: tag,
-        onTag: onTag,
-        panel: panel,
-        panelBorder: panelBorder,
-        panelTitle: panelTitle,
-        page: page,
-        pinnedBar: pinnedBar,
-        eyebrow: eyebrow ?? this.eyebrow,
-        effects: effects,
-        festive: festive,
-        startsAt: startsAt ?? this.startsAt,
-        endsAt: endsAt ?? this.endsAt,
-      );
+  }) => StoreTheme(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    baseId: baseId,
+    header: header,
+    onHeader: onHeader,
+    accent: accent,
+    onAccent: onAccent,
+    surface: surface,
+    onSurface: onSurface,
+    tag: tag,
+    onTag: onTag,
+    panel: panel,
+    panelBorder: panelBorder,
+    panelTitle: panelTitle,
+    page: page,
+    pinnedBar: pinnedBar,
+    eyebrow: eyebrow ?? this.eyebrow,
+    effects: effects ?? this.effects,
+    festive: festive,
+    startsAt: startsAt ?? this.startsAt,
+    endsAt: endsAt ?? this.endsAt,
+  );
 
   /// Server JSON. Missing keys fall back to [base] (default: classic), so an
   /// admin can ship a theme that only changes a few colours.
   factory StoreTheme.fromJson(Map<String, dynamic> json, {StoreTheme? base}) {
     final b = base ?? StoreThemes.classic;
     Color c(String key, Color fallback) => parseHexColor(json[key]) ?? fallback;
-    final header = (json['header'] as List?)
+    final header =
+        (json['header'] as List?)
             ?.map(parseHexColor)
             .whereType<Color>()
             .toList() ??
@@ -146,6 +184,7 @@ class StoreTheme {
     return StoreTheme(
       id: json['id'] as String? ?? b.id,
       name: json['name'] as String? ?? b.name,
+      baseId: (json['base'] as String?) ?? b.baseId ?? b.id,
       header: header.isEmpty ? b.header : header,
       onHeader: c('onHeader', b.onHeader),
       accent: c('accent', b.accent),
@@ -159,8 +198,11 @@ class StoreTheme {
       panelTitle: c('panelTitle', b.panelTitle),
       page: c('page', b.page),
       pinnedBar: c('pinnedBar', b.pinnedBar),
-      eyebrow: json['eyebrow'] as String? ?? (json.containsKey('eyebrow') ? null : b.eyebrow),
-      effects: (json['effects'] as List?)
+      eyebrow:
+          json['eyebrow'] as String? ??
+          (json.containsKey('eyebrow') ? null : b.eyebrow),
+      effects:
+          (json['effects'] as List?)
               ?.whereType<String>()
               .map(_effectFromName)
               .whereType<FestiveEffect>()
@@ -173,27 +215,28 @@ class StoreTheme {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'header': header.map(colorToHex).toList(),
-        'onHeader': colorToHex(onHeader),
-        'accent': colorToHex(accent),
-        'onAccent': colorToHex(onAccent),
-        'surface': colorToHex(surface),
-        'onSurface': colorToHex(onSurface),
-        'tag': colorToHex(tag),
-        'onTag': colorToHex(onTag),
-        'panel': colorToHex(panel),
-        'panelBorder': colorToHex(panelBorder),
-        'panelTitle': colorToHex(panelTitle),
-        'page': colorToHex(page),
-        'pinnedBar': colorToHex(pinnedBar),
-        if (eyebrow != null) 'eyebrow': eyebrow,
-        'effects': effects.map((e) => e.name).toList(),
-        'festive': festive,
-        if (startsAt != null) 'startsAt': startsAt!.toUtc().toIso8601String(),
-        if (endsAt != null) 'endsAt': endsAt!.toUtc().toIso8601String(),
-      };
+    'id': id,
+    'name': name,
+    if (baseId != null) 'base': baseId,
+    'header': header.map(colorToHex).toList(),
+    'onHeader': colorToHex(onHeader),
+    'accent': colorToHex(accent),
+    'onAccent': colorToHex(onAccent),
+    'surface': colorToHex(surface),
+    'onSurface': colorToHex(onSurface),
+    'tag': colorToHex(tag),
+    'onTag': colorToHex(onTag),
+    'panel': colorToHex(panel),
+    'panelBorder': colorToHex(panelBorder),
+    'panelTitle': colorToHex(panelTitle),
+    'page': colorToHex(page),
+    'pinnedBar': colorToHex(pinnedBar),
+    if (eyebrow != null) 'eyebrow': eyebrow,
+    'effects': effects.map((e) => e.name).toList(),
+    'festive': festive,
+    if (startsAt != null) 'startsAt': startsAt!.toUtc().toIso8601String(),
+    if (endsAt != null) 'endsAt': endsAt!.toUtc().toIso8601String(),
+  };
 
   /// Colour morph between two themes — tab switches animate through this.
   static StoreTheme lerp(StoreTheme a, StoreTheme b, double t) {
@@ -202,6 +245,7 @@ class StoreTheme {
     Color l(Color x, Color y) => Color.lerp(x, y, t)!;
     return StoreTheme(
       id: b.id,
+      baseId: b.baseId,
       name: b.name,
       header: [l(a.headerTop, b.headerTop), l(a.headerBottom, b.headerBottom)],
       onHeader: l(a.onHeader, b.onHeader),
@@ -246,8 +290,8 @@ class _YearlyWindow {
 
 /// Admin greetings may say "{year}": the year that is starting in late
 /// December (New Year), else the current year.
-String greetingText(String text, DateTime now) => text.replaceAll(
-    '{year}', '${now.month == 12 ? now.year + 1 : now.year}');
+String greetingText(String text, DateTime now) =>
+    text.replaceAll('{year}', '${now.month == 12 ? now.year + 1 : now.year}');
 
 /// Built-in themes. The brand colours are the app's existing ones: CityCalls
 /// dark + lime, ClapPro amber, HiGlow olive + gold.
@@ -323,7 +367,11 @@ abstract final class StoreThemes {
     page: Color(0xFFFFFFFF),
     pinnedBar: Color(0xFFFBF3E4),
     eyebrow: 'Merry Christmas',
-    effects: [FestiveEffect.snow, FestiveEffect.fairyLights, FestiveEffect.stars],
+    effects: [
+      FestiveEffect.snow,
+      FestiveEffect.fairyLights,
+      FestiveEffect.stars,
+    ],
     festive: true,
   );
 
@@ -344,7 +392,11 @@ abstract final class StoreThemes {
     page: Color(0xFFFFFFFF),
     pinnedBar: Color(0xFFF6F3FF),
     eyebrow: 'Happy New Year',
-    effects: [FestiveEffect.confetti, FestiveEffect.stars],
+    effects: [
+      FestiveEffect.fireworks,
+      FestiveEffect.confetti,
+      FestiveEffect.stars,
+    ],
     festive: true,
   );
 
@@ -369,10 +421,12 @@ abstract final class StoreThemes {
     festive: true,
   );
 
+  // Kites fill the Delhi sky on 15 August.
   static final independenceDay = republicDay.copyWith(
     id: 'independenceday',
     name: 'Independence Day',
     eyebrow: 'Happy Independence Day',
+    effects: const [FestiveEffect.tricolor, FestiveEffect.kites],
   );
 
   static const diwali = StoreTheme(
@@ -392,7 +446,11 @@ abstract final class StoreThemes {
     page: Color(0xFFFFFFFF),
     pinnedBar: Color(0xFFFFF6E8),
     eyebrow: 'Happy Diwali',
-    effects: [FestiveEffect.sparkles, FestiveEffect.fairyLights],
+    effects: [
+      FestiveEffect.fireworks,
+      FestiveEffect.fairyLights,
+      FestiveEffect.diyas,
+    ],
     festive: true,
   );
 
@@ -413,7 +471,158 @@ abstract final class StoreThemes {
     page: Color(0xFFFFFFFF),
     pinnedBar: Color(0xFFFFF3FA),
     eyebrow: 'Happy Holi',
-    effects: [FestiveEffect.confetti],
+    effects: [FestiveEffect.gulal, FestiveEffect.confetti],
+    festive: true,
+  );
+
+  static const sankranti = StoreTheme(
+    id: 'sankranti',
+    name: 'Makar Sankranti & Lohri',
+    header: [Color(0xFF0E7AC4), Color(0xFF0A5C99)],
+    onHeader: Colors.white,
+    accent: Color(0xFFFFC83D),
+    onAccent: Color(0xFF0A3F6B),
+    surface: Color(0xFF0F6BAA),
+    onSurface: Colors.white,
+    tag: Color(0xFFE8452C),
+    onTag: Colors.white,
+    panel: Color(0xFFEAF6FF),
+    panelBorder: Color(0xFFFFC83D),
+    panelTitle: Color(0xFF0A4A80),
+    page: Color(0xFFFFFFFF),
+    pinnedBar: Color(0xFFF1F8FF),
+    eyebrow: 'Happy Makar Sankranti',
+    effects: [FestiveEffect.kites],
+    festive: true,
+  );
+
+  static const eid = StoreTheme(
+    id: 'eid',
+    name: 'Eid',
+    header: [Color(0xFF0B3D2E), Color(0xFF0F5A41)],
+    onHeader: Colors.white,
+    accent: Color(0xFFE9C46A),
+    onAccent: Color(0xFF0B3D2E),
+    surface: Color(0xFF12543F),
+    onSurface: Colors.white,
+    tag: Color(0xFFE9C46A),
+    onTag: Color(0xFF0B3D2E),
+    panel: Color(0xFFEEF7F1),
+    panelBorder: Color(0xFFC9A44C),
+    panelTitle: Color(0xFF0B3D2E),
+    page: Color(0xFFFFFFFF),
+    pinnedBar: Color(0xFFF2F9F5),
+    eyebrow: 'Eid Mubarak',
+    effects: [
+      FestiveEffect.crescent,
+      FestiveEffect.lanterns,
+      FestiveEffect.stars,
+    ],
+    festive: true,
+  );
+
+  static const rakhi = StoreTheme(
+    id: 'rakhi',
+    name: 'Raksha Bandhan',
+    header: [Color(0xFFC2185B), Color(0xFFE65100)],
+    onHeader: Colors.white,
+    accent: Color(0xFFFFD54F),
+    onAccent: Color(0xFF5A0B2A),
+    surface: Color(0xFFA3154D),
+    onSurface: Colors.white,
+    tag: Color(0xFFFFD54F),
+    onTag: Color(0xFF5A0B2A),
+    panel: Color(0xFFFFF1F5),
+    panelBorder: Color(0xFFF06292),
+    panelTitle: Color(0xFF8E1047),
+    page: Color(0xFFFFFFFF),
+    pinnedBar: Color(0xFFFFF5F8),
+    eyebrow: 'Happy Raksha Bandhan',
+    effects: [FestiveEffect.hearts, FestiveEffect.sparkles],
+    festive: true,
+  );
+
+  static const janmashtami = StoreTheme(
+    id: 'janmashtami',
+    name: 'Janmashtami',
+    header: [Color(0xFF0B2C5F), Color(0xFF0E5E7A)],
+    onHeader: Colors.white,
+    accent: Color(0xFFF2C14E),
+    onAccent: Color(0xFF0B2C5F),
+    surface: Color(0xFF12406E),
+    onSurface: Colors.white,
+    tag: Color(0xFF2BB673),
+    onTag: Colors.white,
+    panel: Color(0xFFEEF6FB),
+    panelBorder: Color(0xFF2A9D8F),
+    panelTitle: Color(0xFF0B2C5F),
+    page: Color(0xFFFFFFFF),
+    pinnedBar: Color(0xFFF2F8FC),
+    eyebrow: 'Happy Janmashtami',
+    effects: [FestiveEffect.stars, FestiveEffect.garland],
+    festive: true,
+  );
+
+  static const ganesh = StoreTheme(
+    id: 'ganesh',
+    name: 'Ganesh Chaturthi',
+    header: [Color(0xFFB3261E), Color(0xFFE8590C)],
+    onHeader: Colors.white,
+    accent: Color(0xFFFFD23F),
+    onAccent: Color(0xFF5C1008),
+    surface: Color(0xFF9C2018),
+    onSurface: Colors.white,
+    tag: Color(0xFFFFD23F),
+    onTag: Color(0xFF5C1008),
+    panel: Color(0xFFFFF4E6),
+    panelBorder: Color(0xFFF08C00),
+    panelTitle: Color(0xFF9C2018),
+    page: Color(0xFFFFFFFF),
+    pinnedBar: Color(0xFFFFF7EC),
+    eyebrow: 'Ganpati Bappa Morya',
+    effects: [FestiveEffect.petals, FestiveEffect.garland],
+    festive: true,
+  );
+
+  static const onam = StoreTheme(
+    id: 'onam',
+    name: 'Onam',
+    header: [Color(0xFF1B5E20), Color(0xFF2E7D32)],
+    onHeader: Colors.white,
+    accent: Color(0xFFFFC107),
+    onAccent: Color(0xFF1B3A10),
+    surface: Color(0xFF256C2A),
+    onSurface: Colors.white,
+    tag: Color(0xFFFF8F00),
+    onTag: Colors.white,
+    panel: Color(0xFFFFFBEA),
+    panelBorder: Color(0xFFF9A825),
+    panelTitle: Color(0xFF1B5E20),
+    page: Color(0xFFFFFFFF),
+    pinnedBar: Color(0xFFFFFCEF),
+    eyebrow: 'Happy Onam',
+    effects: [FestiveEffect.petals, FestiveEffect.garland],
+    festive: true,
+  );
+
+  static const navratri = StoreTheme(
+    id: 'navratri',
+    name: 'Navratri & Dussehra',
+    header: [Color(0xFF6A1B9A), Color(0xFFAD1457)],
+    onHeader: Colors.white,
+    accent: Color(0xFFFFB300),
+    onAccent: Color(0xFF3E0A4F),
+    surface: Color(0xFF7B1FA2),
+    onSurface: Colors.white,
+    tag: Color(0xFFFFB300),
+    onTag: Color(0xFF3E0A4F),
+    panel: Color(0xFFFCF0FA),
+    panelBorder: Color(0xFFD81B60),
+    panelTitle: Color(0xFF6A1B9A),
+    page: Color(0xFFFFFFFF),
+    pinnedBar: Color(0xFFFDF4FB),
+    eyebrow: 'Happy Navratri',
+    effects: [FestiveEffect.garland, FestiveEffect.sparkles],
     festive: true,
   );
 
@@ -427,6 +636,13 @@ abstract final class StoreThemes {
     independenceDay,
     diwali,
     holi,
+    sankranti,
+    eid,
+    rakhi,
+    janmashtami,
+    ganesh,
+    onam,
+    navratri,
   ];
 
   static StoreTheme? byId(String id) {
@@ -437,12 +653,15 @@ abstract final class StoreThemes {
     return null;
   }
 
-  // Fixed-date festivals switch on by themselves every year. Diwali and Holi
-  // move with the lunar calendar, so they only run when the admin schedules
-  // them (server theme with startsAt/endsAt).
+  // Fixed-date festivals switch on by themselves every year. Diwali, Holi,
+  // Eid, Rakhi, Janmashtami, Ganesh Chaturthi, Onam and Navratri move with
+  // the lunar calendar, so they only run when the admin schedules them
+  // (admin → App Themes → Festival calendar).
   static final _yearly = <(StoreTheme, _YearlyWindow)>[
     (christmas, const _YearlyWindow(12, 18, 12, 26)),
     (newYear, const _YearlyWindow(12, 29, 1, 2)),
+    // Lohri 13/14 Jan, Sankranti & Pongal 14/15 Jan — solar, so fixed.
+    (sankranti, const _YearlyWindow(1, 13, 1, 16)),
     (republicDay, const _YearlyWindow(1, 23, 1, 27)),
     (independenceDay, const _YearlyWindow(8, 12, 8, 16)),
   ];

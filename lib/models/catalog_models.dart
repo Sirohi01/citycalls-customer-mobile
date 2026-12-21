@@ -1,22 +1,32 @@
+String? _idOf(Object? value) =>
+    value is Map ? value['_id'] as String? : value as String?;
+
 class ServiceCategory {
   final String id;
   final String label;
   final String? key;
+
+  /// Set on a sub-category (e.g. "Facials" under Beauty Saloon).
   final String? parentId;
+  final int sortOrder;
 
   ServiceCategory({
     required this.id,
     required this.label,
     this.key,
     this.parentId,
+    this.sortOrder = 0,
   });
+
+  bool get isTopLevel => parentId == null;
 
   factory ServiceCategory.fromJson(Map<String, dynamic> json) {
     return ServiceCategory(
       id: json['_id'] as String,
       label: json['label'] as String,
       key: json['key'] as String?,
-      parentId: json['parentId'] as String?,
+      parentId: _idOf(json['parentId']),
+      sortOrder: (json['sortOrder'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -105,6 +115,9 @@ class Service {
   final String name;
   final String? description;
   final String categoryId;
+
+  /// Admin-picked sub-category; when empty the app groups by name.
+  final String? subCategoryId;
   final List<String> applicableProductTypeIds;
   final ServicePricing pricing;
   final int expectedDurationMinutes;
@@ -115,6 +128,7 @@ class Service {
     required this.name,
     this.description,
     required this.categoryId,
+    this.subCategoryId,
     this.applicableProductTypeIds = const [],
     required this.pricing,
     required this.expectedDurationMinutes,
@@ -126,7 +140,8 @@ class Service {
       id: json['_id'] as String,
       name: json['name'] as String,
       description: json['description'] as String?,
-      categoryId: json['categoryId'] as String,
+      categoryId: _idOf(json['categoryId'])!,
+      subCategoryId: _idOf(json['subCategoryId']),
       applicableProductTypeIds:
           (json['applicableProductTypeIds'] as List? ?? const [])
               .map((value) => value is Map ? value['_id'] : value)
@@ -169,6 +184,9 @@ class AppBanner {
   final String buttonText;
   final String imageUrl;
 
+  /// Service the banner opens; null = matched from the title in the app.
+  final String? serviceId;
+
   AppBanner({
     required this.id,
     required this.tagLine,
@@ -177,6 +195,7 @@ class AppBanner {
     required this.description,
     required this.buttonText,
     required this.imageUrl,
+    this.serviceId,
   });
 
   factory AppBanner.fromJson(Map<String, dynamic> json, String imageUrl) {
@@ -188,6 +207,7 @@ class AppBanner {
       description: json['description'] as String? ?? '',
       buttonText: json['buttonText'] as String? ?? 'Book a Service',
       imageUrl: imageUrl,
+      serviceId: _idOf(json['serviceId']),
     );
   }
 }

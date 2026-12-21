@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/intro_storage.dart';
+import '../data/auth_repository.dart' show isCustomerSessionToken;
+import '../data/customer_session_upgrade.dart';
 import '../providers/auth_providers.dart';
 import '../providers/customer_providers.dart';
 import 'otp_request_screen.dart';
@@ -74,7 +76,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     // already seen (covers users who updated from a build without the flag).
     var skipIntro = await IntroStorage.isSeen();
     try {
-      if (await ref.read(apiClientProvider).readRefreshToken() == null) {
+      final client = ref.read(apiClientProvider);
+      if (await client.readRefreshToken() == null) {
+        destination = const OtpRequestScreen();
+      } else if (!isCustomerSessionToken(await client.readAccessToken()) &&
+          !await CustomerSessionUpgrade.isDone()) {
+        // A staff number signed in before customer sessions existed: sign in
+        // again (once) so it books and pays as a customer.
+        await CustomerSessionUpgrade.markDone();
+        await client.logout();
         destination = const OtpRequestScreen();
       } else {
         final customer = await ref

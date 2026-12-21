@@ -73,7 +73,6 @@ final StorefrontLayout defaultStorefront = StorefrontLayout(
       kind: StoreTabKind.all,
       themeId: StoreThemes.classic.id,
       headline: 'Experts at your door',
-      chip: 'Verified pros',
       sections: _allSections,
     ),
     StoreTab(
@@ -83,7 +82,6 @@ final StorefrontLayout defaultStorefront = StorefrontLayout(
       kind: StoreTabKind.brand,
       themeId: StoreThemes.clapPro.id,
       headline: 'Helpers by the hour',
-      chip: 'Same-day slots',
       badge: 'NEW',
       keywords: StoreBrands.clapProKeywords,
       sections: _clapProSections,
@@ -95,7 +93,6 @@ final StorefrontLayout defaultStorefront = StorefrontLayout(
       kind: StoreTabKind.brand,
       themeId: StoreThemes.hiGlow.id,
       headline: 'Salon at home',
-      chip: 'Expert stylists',
       keywords: StoreBrands.hiGlowKeywords,
       sections: _hiGlowSections,
     ),
@@ -178,7 +175,7 @@ final _allSections = <StoreSection>[
         eyebrow: 'ClapPro',
         title: 'Helpers\nby the hour',
         subtitle: 'Cleaning · cooking · chores',
-        image: 'assets/home/all_services_fingertips.png',
+        image: 'assets/home/clappro_helpers.jpg',
         action: _toClapPro,
       ),
       StoreItem(
@@ -265,6 +262,110 @@ final _allSections = <StoreSection>[
     ],
   ),
   const StoreSection(
+    StoreSectionType.spotlight,
+    onlyThemes: ['sankranti'],
+    items: [
+      StoreItem(
+        eyebrow: 'Sankranti Specials',
+        title: 'A fresh start this harvest season',
+        subtitle: 'Home cleaning & appliance check-ups',
+        cta: 'Book',
+        action: StoreAction(StoreActionType.category, 'clean'),
+      ),
+    ],
+  ),
+  const StoreSection(
+    StoreSectionType.spotlight,
+    onlyThemes: ['holi'],
+    items: [
+      StoreItem(
+        eyebrow: 'Holi Ready',
+        title: 'Colour-proof your home',
+        subtitle: 'Post-Holi deep cleaning & sofa shampoo',
+        cta: 'Book',
+        action: StoreAction(StoreActionType.category, 'clean'),
+      ),
+    ],
+  ),
+  const StoreSection(
+    StoreSectionType.spotlight,
+    onlyThemes: ['eid'],
+    items: [
+      StoreItem(
+        eyebrow: 'Eid Mubarak',
+        title: 'Get your home Eid-ready',
+        subtitle: 'Deep cleaning, kitchen help & salon at home',
+        cta: 'Book',
+        action: _toClapPro,
+      ),
+    ],
+  ),
+  const StoreSection(
+    StoreSectionType.spotlight,
+    onlyThemes: ['rakhi'],
+    items: [
+      StoreItem(
+        eyebrow: 'Raksha Bandhan',
+        title: 'Look your best this Rakhi',
+        subtitle: 'HiGlow salon at home for the whole family',
+        cta: 'Book',
+        action: _toHiGlow,
+      ),
+    ],
+  ),
+  const StoreSection(
+    StoreSectionType.spotlight,
+    onlyThemes: ['janmashtami'],
+    items: [
+      StoreItem(
+        eyebrow: 'Janmashtami',
+        title: 'Ready your home for the celebrations',
+        subtitle: 'Cleaning & festive help from ClapPro',
+        cta: 'Book',
+        action: _toClapPro,
+      ),
+    ],
+  ),
+  const StoreSection(
+    StoreSectionType.spotlight,
+    onlyThemes: ['ganesh'],
+    items: [
+      StoreItem(
+        eyebrow: 'Ganpati Bappa Morya',
+        title: 'Welcome Bappa to a spotless home',
+        subtitle: 'Deep cleaning & pest control before the festival',
+        cta: 'Book',
+        action: StoreAction(StoreActionType.category, 'clean'),
+      ),
+    ],
+  ),
+  const StoreSection(
+    StoreSectionType.spotlight,
+    onlyThemes: ['onam'],
+    items: [
+      StoreItem(
+        eyebrow: 'Happy Onam',
+        title: 'Celebrate Onam at a sparkling home',
+        subtitle: 'Cleaning, kitchen help & salon at home',
+        cta: 'Book',
+        action: _toClapPro,
+      ),
+    ],
+  ),
+  const StoreSection(
+    StoreSectionType.spotlight,
+    onlyThemes: ['navratri'],
+    items: [
+      StoreItem(
+        eyebrow: 'Navratri Specials',
+        title: 'Glow through all nine nights',
+        subtitle: 'HiGlow makeup & salon at home',
+        cta: 'Book',
+        action: _toHiGlow,
+      ),
+    ],
+  ),
+  const StoreSection(
     StoreSectionType.serviceRail,
     title: 'Handpicked for you',
     themedTitles: {
@@ -274,6 +375,13 @@ final _allSections = <StoreSection>[
       'independenceday': 'Freedom Picks',
       'diwali': 'Diwali Specials',
       'holi': 'Holi Specials',
+      'sankranti': 'Sankranti Specials',
+      'eid': 'Eid Specials',
+      'rakhi': 'Rakhi Specials',
+      'janmashtami': 'Janmashtami Picks',
+      'ganesh': 'Ganeshotsav Picks',
+      'onam': 'Onam Specials',
+      'navratri': 'Navratri Specials',
     },
     props: {'panel': true, 'badge': 'Popular', 'limit': 10},
   ),

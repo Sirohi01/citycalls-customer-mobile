@@ -134,11 +134,10 @@ class StoreTopBlock extends ConsumerWidget {
       children: [
         Positioned.fill(
           child: FestiveLayer(
-            // The tricolour band is drawn under the header zone instead,
-            // where it doesn't run through the address line.
-            effects: theme.effects
-                .where((e) => e != FestiveEffect.tricolor)
-                .toList(),
+            // Strip effects (tricolour, toran, diyas, fairy lights) are drawn
+            // under the header zone instead, where they don't run through
+            // the address line.
+            effects: theme.effects.where((e) => !e.isBand).toList(),
             accent: theme.accent,
             density: 0.6,
           ),
@@ -189,10 +188,6 @@ class StoreTopBlock extends ConsumerWidget {
                             ),
                           ),
                         ),
-                        if (tab.chip != null) ...[
-                          const SizedBox(width: 8),
-                          _HeadlineChip(label: tab.chip!, theme: theme),
-                        ],
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -248,37 +243,6 @@ class StoreTopBlock extends ConsumerWidget {
       ],
     );
   }
-}
-
-class _HeadlineChip extends StatelessWidget {
-  final String label;
-  final StoreTheme theme;
-  const _HeadlineChip({required this.label, required this.theme});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.fromLTRB(6, 3, 8, 3),
-        decoration: BoxDecoration(
-          color: theme.onHeader.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.verified_rounded,
-                size: 12, color: theme.darkHeader ? theme.accent : theme.onHeader),
-            const SizedBox(width: 3),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                color: theme.onHeader,
-              ),
-            ),
-          ],
-        ),
-      );
 }
 
 class _RoundButton extends StatelessWidget {

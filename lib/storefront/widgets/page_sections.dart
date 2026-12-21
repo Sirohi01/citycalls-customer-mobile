@@ -7,10 +7,12 @@ import '../../screens/service_browse_screen.dart';
 import '../../screens/service_detail_screen.dart';
 import '../../widgets/state_views.dart';
 import '../pricing.dart';
+import '../service_groups.dart';
 import '../store_defaults.dart';
 import '../store_icons.dart';
 import '../store_layout.dart';
 import '../store_providers.dart';
+import '../store_theme.dart';
 import 'festive_effects.dart';
 import 'header_sections.dart' show railServices;
 import 'store_header.dart' show BrandMark;
@@ -30,7 +32,7 @@ class StoreServiceRail extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = StoreThemeScope.of(context);
     final services = railServices(ref, section);
-    final title = section.titleFor(theme.id) ?? 'Popular services';
+    final title = section.titleFor(theme) ?? 'Popular services';
     final panel = section.flag('panel');
     final badge = section.prop('badge');
     if (services.isEmpty) {
@@ -40,17 +42,22 @@ class StoreServiceRail extends ConsumerWidget {
     final width = MediaQuery.sizeOf(context).width;
     final cardW = ((width - 16 - 24) / 3.15).clamp(104.0, 150.0);
 
-    final rail = SizedBox(
-      height: cardW + 168,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        itemCount: services.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 12),
-        itemBuilder: (_, i) => SizedBox(
-          width: cardW,
-          child: StoreServiceCard(service: services[i], badge: badge),
-        ),
+    // A row (not a fixed-height list) so the rail is exactly as tall as its
+    // tallest card: no dead space above "See all services", at any text size.
+    final rail = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < services.length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            SizedBox(
+              width: cardW,
+              child: StoreServiceCard(service: services[i], badge: badge),
+            ),
+          ],
+        ],
       ),
     );
 
@@ -76,7 +83,7 @@ class StoreServiceRail extends ConsumerWidget {
           children: [
             StoreSectionTitle(title, subtitle: section.subtitle),
             rail,
-            Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 0), child: seeAll),
+            Padding(padding: const EdgeInsets.fromLTRB(16, 2, 16, 0), child: seeAll),
           ],
         ),
       );
@@ -115,7 +122,7 @@ class StoreServiceRail extends ConsumerWidget {
               const SizedBox(height: 14),
               rail,
               Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
                   child: seeAll),
             ],
           ),
@@ -659,7 +666,7 @@ class StoreCategoryGrid extends ConsumerWidget {
           child: AppErrorView(
             error: categories.error!,
             compact: true,
-            onRetry: () => ref.invalidate(serviceCategoriesProvider),
+            onRetry: () => ref.invalidate(allServiceCategoriesProvider),
           ),
         );
       }
@@ -1094,7 +1101,9 @@ class StoreOffers extends ConsumerWidget {
   }
 }
 
-/// Every service of one category in a two-column grid, 20 at a time.
+/// Every service of one category, grouped by sub-category: a chip row to
+/// pick a group, then each group's heading and its cards two to a row. Rows
+/// take the height of their cards, so there is no dead space between them.
 class StoreServiceGrid extends ConsumerStatefulWidget {
   final StoreSection section;
   final String? categoryId;
@@ -1105,47 +1114,49 @@ class StoreServiceGrid extends ConsumerStatefulWidget {
 }
 
 class _StoreServiceGridState extends ConsumerState<StoreServiceGrid> {
-  int _pages = 1;
+  /// Selected group chip; null shows every group.
+  String? _group;
 
   @override
   Widget build(BuildContext context) {
     final theme = StoreThemeScope.of(context);
+    final categoriesState = ref.watch(serviceCategoriesProvider);
     final category = widget.categoryId != null
-        ? widget.categoryId!
-        : ref
-            .watch(categoryByKeywordsProvider(widget.section.keywords.join(',')))
-            ?.id;
-    final catsLoading = ref.watch(serviceCategoriesProvider).isLoading;
-    if (category == null) {
+        ? categoriesState.valueOrNull
+            ?.where((c) => c.id == widget.categoryId)
+            .firstOrNull
+        : ref.watch(
+            categoryByKeywordsProvider(widget.section.keywords.join(',')));
+    final categoryId = widget.categoryId ?? category?.id;
+    if (categoryId == null) {
       return SliverToBoxAdapter(
-        child: catsLoading
+        child: categoriesState.isLoading
             ? _loader(theme.accent)
             : _empty('${widget.section.title ?? 'Services'} coming soon'),
       );
     }
 
-    final items = <String, Service>{};
-    Object? error;
-    var loading = false;
-    var hasMore = false;
-    for (var page = 1; page <= _pages; page++) {
-      final state = ref.watch(
-          categoryServicesPageProvider((categoryId: category, page: page)));
-      final result = state.valueOrNull;
-      if (result == null) {
-        loading = state.isLoading;
-        error = state.error;
-        break;
+    final state = ref.watch(browseServicesProvider(categoryId));
+    final services = state.valueOrNull ?? const <Service>[];
+    final groups = groupServices(
+      services,
+      category: category,
+      allCategories:
+          ref.watch(allServiceCategoriesProvider).valueOrNull ?? const [],
+    );
+    final grouped = groups.length > 1;
+    final picked =
+        grouped ? groups.where((g) => g.key == _group).firstOrNull : null;
+
+    // Headings and pairs of cards, built lazily as the page scrolls.
+    final rows = <Object>[];
+    for (final g in picked == null ? groups : [picked]) {
+      if (grouped) rows.add(g);
+      for (var i = 0; i < g.services.length; i += 2) {
+        rows.add(g.services.sublist(
+            i, i + 2 > g.services.length ? g.services.length : i + 2));
       }
-      for (final s in result.items) {
-        items[s.id] = s;
-      }
-      hasMore = result.hasMore;
-      if (!hasMore) break;
     }
-    final services = items.values.toList(growable: false);
-    final width = MediaQuery.sizeOf(context).width;
-    final cardW = (width - 32 - 12) / 2;
 
     return SliverMainAxisGroup(
       slivers: [
@@ -1156,53 +1167,73 @@ class _StoreServiceGridState extends ConsumerState<StoreServiceGrid> {
               widget.section.title ?? 'All services',
               subtitle: services.isEmpty
                   ? null
-                  : '${services.length}${hasMore ? '+' : ''} services',
+                  : grouped
+                      ? '${services.length} services · ${groups.length} categories'
+                      : '${services.length} services',
             ),
           ),
         ),
-        if (services.isNotEmpty)
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverGrid.builder(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 18,
-                crossAxisSpacing: 12,
-                mainAxisExtent: cardW + 150,
-              ),
-              itemCount: services.length,
-              itemBuilder: (_, i) => StoreServiceCard(
-                key: ValueKey(services[i].id),
-                service: services[i],
-                showSeeMore: false,
-              ),
+        if (grouped)
+          SliverToBoxAdapter(
+            child: _GroupChips(
+              groups: groups,
+              total: services.length,
+              selected: picked?.key,
+              onSelect: (key) => setState(() => _group = key),
             ),
           ),
-        if (loading)
+        if (rows.isNotEmpty)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            sliver: SliverList.builder(
+              itemCount: rows.length,
+              itemBuilder: (_, i) {
+                final row = rows[i];
+                if (row is ServiceGroup) {
+                  return _GroupHeading(group: row, first: i == 0);
+                }
+                final pair = row as List<Service>;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: StoreServiceCard(
+                          key: ValueKey(pair[0].id),
+                          service: pair[0],
+                          showSeeMore: false,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: pair.length > 1
+                            ? StoreServiceCard(
+                                key: ValueKey(pair[1].id),
+                                service: pair[1],
+                                showSeeMore: false,
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        if (services.isEmpty && state.isLoading)
           SliverToBoxAdapter(child: _loader(theme.accent))
-        else if (error != null)
+        else if (services.isEmpty && state.hasError)
           SliverToBoxAdapter(
             child: AppErrorView(
-              error: error,
+              error: state.error!,
               compact: true,
-              onRetry: () => ref.invalidate(categoryServicesPageProvider(
-                  (categoryId: category, page: _pages))),
+              onRetry: () =>
+                  ref.invalidate(browseServicesProvider(categoryId)),
             ),
           )
         else if (services.isEmpty)
-          SliverToBoxAdapter(child: _empty('Services coming soon'))
-        else if (hasMore)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Center(
-                child: OutlinedButton(
-                  onPressed: () => setState(() => _pages++),
-                  child: const Text('Load more services'),
-                ),
-              ),
-            ),
-          ),
+          SliverToBoxAdapter(child: _empty('Services coming soon')),
       ],
     );
   }
@@ -1236,6 +1267,163 @@ class _StoreServiceGridState extends ConsumerState<StoreServiceGrid> {
           ],
         ),
       );
+}
+
+/// Sub-category chips above a grouped grid ("All" first).
+class _GroupChips extends StatelessWidget {
+  final List<ServiceGroup> groups;
+  final int total;
+  final String? selected;
+  final ValueChanged<String?> onSelect;
+
+  const _GroupChips({
+    required this.groups,
+    required this.total,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = StoreThemeScope.of(context);
+    return SizedBox(
+      height: 40,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: groups.length + 1,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (_, i) {
+          final g = i == 0 ? null : groups[i - 1];
+          final on = selected == g?.key;
+          return _GroupChip(
+            label: g?.label ?? 'All',
+            count: g?.services.length ?? total,
+            icon: g?.icon ?? Icons.apps_rounded,
+            on: on,
+            theme: theme,
+            onTap: () => onSelect(g?.key),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _GroupChip extends StatelessWidget {
+  final String label;
+  final int count;
+  final IconData icon;
+  final bool on;
+  final StoreTheme theme;
+  final VoidCallback onTap;
+
+  const _GroupChip({
+    required this.label,
+    required this.count,
+    required this.icon,
+    required this.on,
+    required this.theme,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = on ? theme.onAccent : StoreInk.title;
+    return Material(
+      color: on ? theme.accent : Colors.white,
+      shape: StadiumBorder(
+        side: BorderSide(color: on ? theme.accent : StoreInk.line),
+      ),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: on ? fg : StoreInk.muted),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                  color: fg,
+                ),
+              ),
+              const SizedBox(width: 5),
+              Text(
+                '$count',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: on ? fg.withValues(alpha: 0.75) : StoreInk.muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A sub-category heading inside the grid.
+class _GroupHeading extends StatelessWidget {
+  final ServiceGroup group;
+  final bool first;
+  const _GroupHeading({required this.group, required this.first});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = StoreThemeScope.of(context);
+    final tint = theme.accent.computeLuminance() > 0.6
+        ? Color.alphaBlend(Colors.black.withValues(alpha: 0.45), theme.accent)
+        : theme.accent;
+    return Padding(
+      padding: EdgeInsets.only(top: first ? 10 : 6, bottom: 12),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: theme.accent.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Icon(group.icon, size: 17, color: tint),
+          ),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              group.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.2,
+                color: StoreInk.title,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            '${group.services.length}',
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: StoreInk.muted,
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Expanded(child: Divider(height: 1, color: StoreInk.line)),
+        ],
+      ),
+    );
+  }
 }
 
 /// Big faded sign-off at the end of the page.

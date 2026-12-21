@@ -123,7 +123,7 @@ class _FavouriteTile extends ConsumerWidget {
 
     return _shell(
       onTap: () => Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => ServiceDetailScreen(serviceId: s.id))),
+          builder: (_) => ServiceDetailScreen(serviceId: s.id, initial: s))),
       child: Row(
         children: [
           Container(

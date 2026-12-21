@@ -89,9 +89,9 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> {
   }
 
   Future<void> _refresh(StoreTab tab) async {
-    ref.invalidate(serviceCategoriesProvider);
+    ref.invalidate(allServiceCategoriesProvider);
     ref.invalidate(homeServicePreviewProvider);
-    ref.invalidate(categoryServicesPageProvider);
+    ref.invalidate(browseServicesProvider);
     ref.invalidate(masterMediaProvider);
     ref.invalidate(appBannersProvider);
     refreshStorefront(ref);
@@ -125,7 +125,7 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> {
       curve: Curves.easeOutCubic,
       builder: (context, theme, _) {
         final visible =
-            tab.sections.where((s) => s.visibleFor(target.id)).toList();
+            tab.sections.where((s) => s.visibleFor(target)).toList();
         var split = 0;
         while (split < visible.length && _headerZone.contains(visible[split].type)) {
           split++;
@@ -194,17 +194,22 @@ class _StorefrontScreenState extends ConsumerState<StorefrontScreen> {
                                   padding: EdgeInsets.only(top: 8),
                                   child: FestiveLights(),
                                 ),
-                              if (theme.effects.contains(FestiveEffect.tricolor))
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 10),
-                                  child: SizedBox(
-                                    height: 40,
-                                    child: FestiveLayer(
-                                      effects: const [FestiveEffect.tricolor],
-                                      accent: theme.accent,
+                              for (final (band, height) in const [
+                                (FestiveEffect.garland, 34.0),
+                                (FestiveEffect.tricolor, 40.0),
+                                (FestiveEffect.diyas, 38.0),
+                              ])
+                                if (theme.effects.contains(band))
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 10),
+                                    child: SizedBox(
+                                      height: height,
+                                      child: FestiveLayer(
+                                        effects: [band],
+                                        accent: theme.accent,
+                                      ),
                                     ),
                                   ),
-                                ),
                               SizedBox(height: bridge != null ? 4 : 18),
                             ],
                           ),

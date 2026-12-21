@@ -13,6 +13,7 @@ import '../../storefront/pricing.dart';
 import '../../storefront/store_layout.dart' show CheckoutOptions;
 import '../../storefront/store_providers.dart';
 import '../main_shell.dart';
+import 'address_select_screen.dart' show addressIsComplete;
 import 'booking_review_editor.dart';
 import 'booking_success_screen.dart';
 
@@ -218,10 +219,26 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
 
   /// Pay now: the server prices the booking and opens a Razorpay order; the
   /// booking is created once the payment is verified.
+  /// Never books to an address without a house / flat number (e.g. one
+  /// taken from the current location): opens it to be completed first.
+  Future<bool> _addressReady() async {
+    final address = _draft.address;
+    if (address == null || addressIsComplete(address)) return true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Add your house / flat number to continue.'),
+      ),
+    );
+    await _edit(BookingReviewField.address);
+    final updated = _draft.address;
+    return mounted && updated != null && addressIsComplete(updated);
+  }
+
   Future<void> _payAndBook() async {
     if (_submitting || _pricingLoading || _quote == null || _slotNeedsReview) {
       return;
     }
+    if (!await _addressReady()) return;
     setState(() {
       _submitting = true;
       _error = null;
@@ -336,6 +353,7 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
     if (_submitting || _pricingLoading || _quote == null || _slotNeedsReview) {
       return;
     }
+    if (!await _addressReady()) return;
     setState(() {
       _submitting = true;
       _error = null;

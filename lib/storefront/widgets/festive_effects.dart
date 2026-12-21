@@ -5,8 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../store_theme.dart';
 
 /// Draws a theme's animated decorations (snow, twinkling stars, confetti,
-/// tricolour ribbons, sparkles) over whatever sits behind it. Pointer events
-/// pass straight through. Freezes on one frame when the system asks for
+/// tricolour ribbons, sparkles, flower petals, kites, a crescent moon,
+/// fireworks, diyas, balloons, hearts, lanterns, gulal and a marigold toran)
+/// over whatever sits behind it. Pointer events pass straight through.
+///
+/// Every motion is a whole number of cycles per 14 s loop, so nothing jumps
+/// when the clock wraps around. Freezes on one frame when the system asks for
 /// reduced motion, and stops ticking when its tab is offstage (TickerMode).
 class FestiveLayer extends StatefulWidget {
   final List<FestiveEffect> effects;
@@ -33,7 +37,8 @@ class _FestiveLayerState extends State<FestiveLayer>
     duration: const Duration(seconds: 14),
   );
 
-  bool get _drawable => widget.effects.any((e) => e != FestiveEffect.fairyLights);
+  bool get _drawable =>
+      widget.effects.any((e) => e != FestiveEffect.fairyLights);
 
   @override
   void didChangeDependencies() {
@@ -85,8 +90,15 @@ class _FestiveLayerState extends State<FestiveLayer>
 class _Particle {
   final double x, y, size, speed, phase, spin;
   final int colorIndex;
-  const _Particle(this.x, this.y, this.size, this.speed, this.phase, this.spin,
-      this.colorIndex);
+  const _Particle(
+    this.x,
+    this.y,
+    this.size,
+    this.speed,
+    this.phase,
+    this.spin,
+    this.colorIndex,
+  );
 }
 
 List<_Particle> _particles(int seed, int count) {
@@ -109,6 +121,15 @@ final _snow = _particles(7, 46);
 final _stars = _particles(11, 16);
 final _confetti = _particles(23, 40);
 final _sparkles = _particles(31, 22);
+final _petals = _particles(41, 26);
+final _kites = _particles(53, 6);
+final _bursts = _particles(67, 5);
+final _balloons = _particles(79, 9);
+final _hearts = _particles(83, 14);
+final _lanterns = _particles(89, 5);
+final _gulal = _particles(97, 8);
+
+double _frac(double v) => v - v.floorToDouble();
 
 class _FestivePainter extends CustomPainter {
   final Animation<double> clock;
@@ -141,6 +162,26 @@ class _FestivePainter extends CustomPainter {
           _paintTricolor(canvas, size, t);
         case FestiveEffect.sparkles:
           _paintStars(canvas, size, t, accent, _sparkles, warm: true);
+        case FestiveEffect.petals:
+          _paintPetals(canvas, size, t);
+        case FestiveEffect.kites:
+          _paintKites(canvas, size, t);
+        case FestiveEffect.crescent:
+          _paintCrescent(canvas, size, t);
+        case FestiveEffect.fireworks:
+          _paintFireworks(canvas, size, t);
+        case FestiveEffect.diyas:
+          _paintDiyas(canvas, size, t);
+        case FestiveEffect.balloons:
+          _paintBalloons(canvas, size, t);
+        case FestiveEffect.hearts:
+          _paintHearts(canvas, size, t);
+        case FestiveEffect.lanterns:
+          _paintLanterns(canvas, size, t);
+        case FestiveEffect.gulal:
+          _paintGulal(canvas, size, t);
+        case FestiveEffect.garland:
+          _paintGarland(canvas, size, t);
         case FestiveEffect.fairyLights:
           break; // drawn by FestiveLights as its own strip
       }
@@ -161,9 +202,14 @@ class _FestivePainter extends CustomPainter {
     }
   }
 
-  void _paintStars(Canvas canvas, Size size, double t, Color color,
-      List<_Particle> source,
-      {bool warm = false}) {
+  void _paintStars(
+    Canvas canvas,
+    Size size,
+    double t,
+    Color color,
+    List<_Particle> source, {
+    bool warm = false,
+  }) {
     final paint = Paint();
     for (final p in source.take(_count(source.length))) {
       final twinkle =
@@ -207,8 +253,9 @@ class _FestivePainter extends CustomPainter {
       final w = 3 + p.size * 4;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset.zero, width: w, height: w * 0.45),
-            const Radius.circular(1)),
+          Rect.fromCenter(center: Offset.zero, width: w, height: w * 0.45),
+          const Radius.circular(1),
+        ),
         paint,
       );
       canvas.restore();
@@ -224,7 +271,8 @@ class _FestivePainter extends CustomPainter {
       final y0 = base - (2 - i) * 7.0;
       path.moveTo(0, y0);
       for (double x = 0; x <= w; x += 6) {
-        final y = y0 +
+        final y =
+            y0 +
             math.sin((x / w) * math.pi * 2 + t * math.pi * 2 + i * 0.5) * 5;
         path.lineTo(x, y);
       }
@@ -257,6 +305,492 @@ class _FestivePainter extends CustomPainter {
     }
   }
 
+  // Marigold and rose petals drifting down, turning as they fall.
+  void _paintPetals(Canvas canvas, Size size, double t) {
+    const colors = [
+      Color(0xFFFF8F00),
+      Color(0xFFFFC107),
+      Color(0xFFF4511E),
+      Color(0xFFEC407A),
+      Color(0xFFFFE082),
+    ];
+    final paint = Paint();
+    for (final p in _petals.take(_count(_petals.length))) {
+      final laps = 1 + p.colorIndex % 2;
+      final y = _frac(p.y + t * laps) * (size.height + 16) - 8;
+      final x = p.x * size.width + math.sin(t * math.pi * 4 + p.phase) * 14;
+      final w = 3.5 + p.size * 4.5;
+      paint.color = colors[p.colorIndex].withValues(alpha: 0.88);
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(p.phase + t * math.pi * 4 * p.spin.sign);
+      final petal = Path()
+        ..moveTo(0, -w)
+        ..quadraticBezierTo(w * 0.75, -w * 0.15, 0, w * 0.65)
+        ..quadraticBezierTo(-w * 0.75, -w * 0.15, 0, -w)
+        ..close();
+      canvas.drawPath(petal, paint);
+      canvas.restore();
+    }
+  }
+
+  // Patangs gliding across the sky, bobbing on their strings.
+  void _paintKites(Canvas canvas, Size size, double t) {
+    const colors = [
+      Color(0xFFE8452C),
+      Color(0xFFFFC83D),
+      Color(0xFF7C4DFF),
+      Color(0xFF00BFA5),
+      Color(0xFFFF4081),
+    ];
+    final string = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.7
+      ..color = Colors.white.withValues(alpha: 0.28);
+    final tail = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = Colors.white.withValues(alpha: 0.6);
+    final spar = Paint()
+      ..strokeWidth = 0.8
+      ..color = Colors.white.withValues(alpha: 0.5);
+    for (final p in _kites.take(_count(_kites.length))) {
+      final cx = (_frac(p.x + t) * 1.3 - 0.15) * size.width;
+      final cy =
+          (0.1 + p.y * 0.5) * size.height +
+          math.sin(t * math.pi * 6 + p.phase) * 6;
+      final k = 8 + p.size * 7;
+      canvas.drawPath(
+        Path()
+          ..moveTo(cx, cy + k * 1.1)
+          ..quadraticBezierTo(
+            cx - size.width * 0.05,
+            cy + size.height * 0.4,
+            cx - size.width * 0.22,
+            size.height + 4,
+          ),
+        string,
+      );
+      canvas.save();
+      canvas.translate(cx, cy);
+      canvas.rotate(math.sin(t * math.pi * 8 + p.phase) * 0.22);
+      canvas.drawPath(
+        Path()
+          ..moveTo(0, -k)
+          ..lineTo(k * 0.78, 0)
+          ..lineTo(0, k * 1.1)
+          ..lineTo(-k * 0.78, 0)
+          ..close(),
+        Paint()..color = colors[p.colorIndex].withValues(alpha: 0.92),
+      );
+      canvas.drawLine(Offset(0, -k), Offset(0, k * 1.1), spar);
+      canvas.drawLine(Offset(-k * 0.78, 0), Offset(k * 0.78, 0), spar);
+      final ribbon = Path()..moveTo(0, k * 1.1);
+      for (var i = 1; i <= 6; i++) {
+        ribbon.lineTo(
+          math.sin(t * math.pi * 12 + i * 1.1 + p.phase) * 3,
+          k * 1.1 + i * 3.2,
+        );
+      }
+      canvas.drawPath(ribbon, tail);
+      canvas.restore();
+    }
+  }
+
+  // A glowing crescent moon with one small star — Eid.
+  void _paintCrescent(Canvas canvas, Size size, double t) {
+    final r = math.min(14.0, size.height * 0.16);
+    final c = Offset(size.width * 0.84, math.min(size.height * 0.3, 64));
+    final pulse = (math.sin(t * math.pi * 4) + 1) / 2;
+    canvas.drawCircle(
+      c,
+      r * 1.9,
+      Paint()
+        ..color = const Color(0xFFFFE9A8).withValues(alpha: 0.12 + pulse * 0.1)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+    );
+    final moon = Path.combine(
+      PathOperation.difference,
+      Path()..addOval(Rect.fromCircle(center: c, radius: r)),
+      Path()..addOval(
+        Rect.fromCircle(
+          center: c + Offset(r * 0.48, -r * 0.22),
+          radius: r * 0.86,
+        ),
+      ),
+    );
+    canvas.drawPath(
+      moon,
+      Paint()..color = const Color(0xFFFFE9A8).withValues(alpha: 0.95),
+    );
+    final s = c + Offset(r * 0.9, -r * 0.05);
+    final star = Paint()
+      ..color = const Color(0xFFFFE9A8).withValues(alpha: 0.6 + pulse * 0.4);
+    final d = 2.2 + pulse;
+    canvas.drawPath(
+      Path()
+        ..moveTo(s.dx, s.dy - d * 1.7)
+        ..quadraticBezierTo(s.dx, s.dy, s.dx + d * 1.7, s.dy)
+        ..quadraticBezierTo(s.dx, s.dy, s.dx, s.dy + d * 1.7)
+        ..quadraticBezierTo(s.dx, s.dy, s.dx - d * 1.7, s.dy)
+        ..quadraticBezierTo(s.dx, s.dy, s.dx, s.dy - d * 1.7)
+        ..close(),
+      star,
+    );
+  }
+
+  // Bursts of light blooming and drifting down — New Year, Diwali.
+  void _paintFireworks(Canvas canvas, Size size, double t) {
+    const colors = [
+      Color(0xFFFFD54F),
+      Color(0xFFFF5252),
+      Color(0xFF69F0AE),
+      Color(0xFF40C4FF),
+      Color(0xFFE040FB),
+    ];
+    final paint = Paint();
+    final glow = Paint()
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
+    for (final p in _bursts.take(_count(_bursts.length))) {
+      final run = t * 3 + p.phase / (math.pi * 2);
+      final u = _frac(run);
+      if (u > 0.82) continue;
+      final shot = run.floor() % 3;
+      final c = Offset(
+        (0.1 + _frac(p.x + shot * 0.37) * 0.8) * size.width,
+        (0.12 + _frac(p.y + shot * 0.29) * 0.4) * size.height,
+      );
+      final grow = 1 - math.pow(1 - u / 0.82, 3).toDouble();
+      final radius = (10 + p.size * 16) * grow;
+      final fade = (1 - u / 0.82).clamp(0.0, 1.0);
+      final color = colors[(p.colorIndex + shot) % colors.length];
+      const rays = 14;
+      for (var i = 0; i < rays; i++) {
+        final a = i * math.pi * 2 / rays + p.phase;
+        final at =
+            c +
+            Offset(math.cos(a), math.sin(a)) * radius +
+            Offset(0, u * u * 10);
+        glow.color = color.withValues(alpha: fade * 0.45);
+        canvas.drawCircle(at, 2.6, glow);
+        paint.color = color.withValues(alpha: fade);
+        canvas.drawCircle(at, 1.3, paint);
+      }
+      if (u < 0.18) {
+        paint.color = Colors.white.withValues(alpha: 1 - u / 0.18);
+        canvas.drawCircle(c, 2.4, paint);
+      }
+    }
+  }
+
+  // A row of clay diyas with flickering flames along the bottom edge.
+  void _paintDiyas(Canvas canvas, Size size, double t) {
+    final count = math.max(4, (size.width / 46).floor());
+    final gap = size.width / count;
+    final base = size.height - 4;
+    final clay = Paint()..color = const Color(0xFFC0561E);
+    final rim = Paint()..color = const Color(0xFFF4B942);
+    final glow = Paint()
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
+    final flame = Paint();
+    for (var i = 0; i < count; i++) {
+      final x = gap * (i + 0.5);
+      final flicker =
+          0.82 +
+          0.12 * math.sin(t * math.pi * 40 + i * 1.7) +
+          0.06 * math.sin(t * math.pi * 66 + i * 2.3);
+      glow.color = const Color(0xFFFFB300).withValues(alpha: 0.4 * flicker);
+      canvas.drawCircle(Offset(x, base - 13), 9 * flicker, glow);
+      canvas.drawPath(
+        Path()
+          ..moveTo(x - 11, base - 7)
+          ..quadraticBezierTo(x, base + 5, x + 11, base - 7)
+          ..close(),
+        clay,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(x, base - 7), width: 22, height: 3.2),
+        rim,
+      );
+      final h = 11 * flicker;
+      flame.color = const Color(0xFFFFA000);
+      canvas.drawPath(
+        Path()
+          ..moveTo(x, base - 8 - h)
+          ..quadraticBezierTo(x + 4.2, base - 10, x, base - 8)
+          ..quadraticBezierTo(x - 4.2, base - 10, x, base - 8 - h)
+          ..close(),
+        flame,
+      );
+      flame.color = const Color(0xFFFFF59D);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(x, base - 11),
+          width: 2.6,
+          height: h * 0.45,
+        ),
+        flame,
+      );
+    }
+  }
+
+  // Balloons floating up from the bottom — sales, anniversaries.
+  void _paintBalloons(Canvas canvas, Size size, double t) {
+    const colors = [
+      Color(0xFFFF5252),
+      Color(0xFFFFD740),
+      Color(0xFF40C4FF),
+      Color(0xFF69F0AE),
+      Color(0xFFE040FB),
+    ];
+    final string = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8
+      ..color = Colors.white.withValues(alpha: 0.45);
+    final shine = Paint()..color = Colors.white.withValues(alpha: 0.4);
+    for (final p in _balloons.take(_count(_balloons.length))) {
+      final r = 6.5 + p.size * 5;
+      final y = (1 - _frac(p.y + t)) * (size.height + r * 6) - r * 2;
+      final x = p.x * size.width + math.sin(t * math.pi * 4 + p.phase) * 8;
+      final body = Rect.fromCenter(
+        center: Offset(x, y),
+        width: r * 2,
+        height: r * 2.4,
+      );
+      canvas.drawOval(
+        body,
+        Paint()..color = colors[p.colorIndex].withValues(alpha: 0.88),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(x - r * 0.4, y - r * 0.5),
+          width: r * 0.5,
+          height: r * 0.75,
+        ),
+        shine,
+      );
+      final knot = body.bottomCenter;
+      canvas.drawPath(
+        Path()
+          ..moveTo(knot.dx - 2, knot.dy + 3)
+          ..lineTo(knot.dx + 2, knot.dy + 3)
+          ..lineTo(knot.dx, knot.dy)
+          ..close(),
+        Paint()..color = colors[p.colorIndex],
+      );
+      final line = Path()..moveTo(knot.dx, knot.dy + 3);
+      for (var i = 1; i <= 5; i++) {
+        line.lineTo(
+          knot.dx + math.sin(t * math.pi * 8 + i + p.phase) * 2.5,
+          knot.dy + 3 + i * 4,
+        );
+      }
+      canvas.drawPath(line, string);
+    }
+  }
+
+  // Little hearts rising and fading — Rakhi, Valentine's.
+  void _paintHearts(Canvas canvas, Size size, double t) {
+    const colors = [
+      Color(0xFFFF4081),
+      Color(0xFFFF8A80),
+      Color(0xFFFFFFFF),
+      Color(0xFFFFD54F),
+      Color(0xFFF50057),
+    ];
+    final paint = Paint();
+    for (final p in _hearts.take(_count(_hearts.length))) {
+      final rise = _frac(p.y + t * (1 + p.colorIndex % 2));
+      final y = (1 - rise) * (size.height + 20) - 10;
+      final x = p.x * size.width + math.sin(t * math.pi * 6 + p.phase) * 10;
+      final r = 3 + p.size * 4;
+      paint.color = colors[p.colorIndex].withValues(
+        alpha: (0.25 + 0.65 * (1 - rise)).clamp(0.0, 1.0),
+      );
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(math.sin(t * math.pi * 4 + p.phase) * 0.3);
+      canvas.drawPath(
+        Path()
+          ..moveTo(0, r * 0.9)
+          ..cubicTo(-r * 1.6, -r * 0.2, -r * 0.6, -r * 1.4, 0, -r * 0.5)
+          ..cubicTo(r * 0.6, -r * 1.4, r * 1.6, -r * 0.2, 0, r * 0.9)
+          ..close(),
+        paint,
+      );
+      canvas.restore();
+    }
+  }
+
+  // Glowing lanterns swinging gently from the top edge — Eid, Diwali.
+  void _paintLanterns(Canvas canvas, Size size, double t) {
+    const colors = [
+      Color(0xFFFFB300),
+      Color(0xFFE53935),
+      Color(0xFFFF7043),
+      Color(0xFFFDD835),
+      Color(0xFFD81B60),
+    ];
+    final cord = Paint()
+      ..strokeWidth = 0.8
+      ..color = Colors.white.withValues(alpha: 0.5);
+    final cap = Paint()..color = const Color(0xFFF4C553);
+    final glow = Paint()
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
+    final items = _lanterns.take(_count(_lanterns.length)).toList();
+    for (var i = 0; i < items.length; i++) {
+      final p = items[i];
+      final pivot = Offset(
+        size.width * (0.08 + 0.84 * i / math.max(1, items.length - 1)),
+        0,
+      );
+      final len = 8 + p.y * 22;
+      final w = 9 + p.size * 5;
+      final h = w * 1.35;
+      final color = colors[p.colorIndex];
+      canvas.save();
+      canvas.translate(pivot.dx, pivot.dy);
+      canvas.rotate(math.sin(t * math.pi * 4 + p.phase) * 0.12);
+      canvas.drawLine(Offset.zero, Offset(0, len), cord);
+      final body = Rect.fromCenter(
+        center: Offset(0, len + h / 2 + 2),
+        width: w,
+        height: h,
+      );
+      glow.color = color.withValues(alpha: 0.45);
+      canvas.drawOval(body.inflate(4), glow);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(body, Radius.circular(w * 0.45)),
+        Paint()..color = color.withValues(alpha: 0.95),
+      );
+      final ribs = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.7
+        ..color = Colors.black.withValues(alpha: 0.18);
+      canvas.drawLine(body.topCenter, body.bottomCenter, ribs);
+      canvas.drawOval(
+        Rect.fromCenter(center: body.center, width: w * 0.5, height: h * 0.98),
+        ribs,
+      );
+      canvas.drawRect(
+        Rect.fromCenter(center: body.topCenter, width: w * 0.55, height: 2.6),
+        cap,
+      );
+      canvas.drawRect(
+        Rect.fromCenter(
+          center: body.bottomCenter,
+          width: w * 0.55,
+          height: 2.6,
+        ),
+        cap,
+      );
+      canvas.drawLine(
+        body.bottomCenter,
+        body.bottomCenter + const Offset(0, 6),
+        cap..strokeWidth = 1.2,
+      );
+      canvas.restore();
+    }
+  }
+
+  // Clouds of Holi colour bursting softly and fading.
+  void _paintGulal(Canvas canvas, Size size, double t) {
+    const colors = [
+      Color(0xFFFF4081),
+      Color(0xFFFFEB3B),
+      Color(0xFF00E676),
+      Color(0xFF40C4FF),
+      Color(0xFFE040FB),
+    ];
+    final cloud = Paint();
+    final speck = Paint();
+    for (final p in _gulal.take(_count(_gulal.length))) {
+      final run = t * 2 + p.phase / (math.pi * 2);
+      final u = _frac(run);
+      final shot = run.floor() % 2;
+      final c = Offset(
+        _frac(p.x + shot * 0.43) * size.width,
+        (0.1 + _frac(p.y + shot * 0.31) * 0.75) * size.height,
+      );
+      final grow = 1 - math.pow(1 - u, 2).toDouble();
+      final r = (12 + p.size * 20) * (0.35 + 0.65 * grow);
+      final alpha = math.sin(u * math.pi) * 0.42;
+      final color = colors[(p.colorIndex + shot) % colors.length];
+      cloud
+        ..color = color.withValues(alpha: alpha)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.45);
+      canvas.drawCircle(c, r, cloud);
+      speck.color = color.withValues(alpha: (alpha * 1.6).clamp(0.0, 1.0));
+      for (var i = 0; i < 7; i++) {
+        final a = i * math.pi * 2 / 7 + p.phase;
+        canvas.drawCircle(
+          c + Offset(math.cos(a), math.sin(a)) * r * (0.9 + 0.3 * grow),
+          1.3,
+          speck,
+        );
+      }
+    }
+  }
+
+  // A marigold toran — strings of genda beads with mango leaves at the pins.
+  void _paintGarland(Canvas canvas, Size size, double t) {
+    final sags = math.max(3, (size.width / 120).round());
+    final seg = size.width / sags;
+    final top = 3.0;
+    final depth = math.min(size.height - 12, 14.0);
+    final bob = math.sin(t * math.pi * 4) * 1.2;
+    final path = Path()..moveTo(0, top);
+    for (var i = 0; i < sags; i++) {
+      final x0 = i * seg;
+      path.quadraticBezierTo(
+        x0 + seg / 2,
+        top + (depth + bob) * 2,
+        x0 + seg,
+        top,
+      );
+    }
+    const beads = [Color(0xFFFF8F00), Color(0xFFFFC107), Color(0xFFF57C00)];
+    final bead = Paint();
+    final shade = Paint()..color = Colors.black.withValues(alpha: 0.12);
+    for (final m in path.computeMetrics()) {
+      final n = (m.length / 6.5).floor();
+      for (var i = 0; i <= n; i++) {
+        final pos = m.getTangentForOffset(m.length * i / n)?.position;
+        if (pos == null) continue;
+        canvas.drawCircle(pos + const Offset(0.8, 1), 3.6, shade);
+        bead.color = beads[i % beads.length];
+        canvas.drawCircle(pos, 3.6, bead);
+      }
+    }
+    final leaf = Paint()..color = const Color(0xFF2E7D32);
+    final vein = Paint()
+      ..strokeWidth = 0.6
+      ..color = const Color(0xFF81C784);
+    for (var i = 0; i <= sags; i++) {
+      final x = i * seg;
+      for (final dx in const [-4.0, 4.0]) {
+        canvas.save();
+        canvas.translate(x + dx, top + 2);
+        canvas.rotate(dx < 0 ? 0.25 : -0.25);
+        canvas.drawPath(
+          Path()
+            ..moveTo(0, 0)
+            ..quadraticBezierTo(4.5, 7, 0, 15)
+            ..quadraticBezierTo(-4.5, 7, 0, 0)
+            ..close(),
+          leaf,
+        );
+        canvas.drawLine(const Offset(0, 1), const Offset(0, 14), vein);
+        canvas.restore();
+      }
+      canvas.drawCircle(
+        Offset(x, top + 1),
+        3,
+        Paint()..color = const Color(0xFFD32F2F),
+      );
+    }
+  }
+
   @override
   bool shouldRepaint(covariant _FestivePainter old) =>
       old.effects != effects || old.accent != accent || old.density != density;
@@ -275,8 +809,10 @@ class FestiveLights extends StatefulWidget {
 
 class _FestiveLightsState extends State<FestiveLights>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _clock =
-      AnimationController(vsync: this, duration: const Duration(seconds: 3));
+  late final AnimationController _clock = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 3),
+  );
 
   @override
   void didChangeDependencies() {
@@ -298,25 +834,25 @@ class _FestiveLightsState extends State<FestiveLights>
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
-        child: SizedBox(
-          height: widget.height,
-          width: double.infinity,
-          child: RepaintBoundary(
-            child: CustomPaint(
-              painter: _LightsPainter(
-                _clock,
-                widget.colors ??
-                    const [
-                      Color(0xFFFF4D4D),
-                      Color(0xFFFFD34D),
-                      Color(0xFF4DFF88),
-                      Color(0xFF4DC3FF),
-                    ],
-              ),
-            ),
+    child: SizedBox(
+      height: widget.height,
+      width: double.infinity,
+      child: RepaintBoundary(
+        child: CustomPaint(
+          painter: _LightsPainter(
+            _clock,
+            widget.colors ??
+                const [
+                  Color(0xFFFF4D4D),
+                  Color(0xFFFFD34D),
+                  Color(0xFF4DFF88),
+                  Color(0xFF4DC3FF),
+                ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _LightsPainter extends CustomPainter {
@@ -345,7 +881,8 @@ class _LightsPainter extends CustomPainter {
     if (metrics.isEmpty) return;
     final m = metrics.first;
     const bulbs = 22;
-    final glow = Paint()..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+    final glow = Paint()
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
     final bulb = Paint();
     for (var i = 0; i < bulbs; i++) {
       final pos = m.getTangentForOffset(m.length * (i + 0.5) / bulbs)?.position;
@@ -370,8 +907,11 @@ class ScallopFramePainter extends CustomPainter {
   final Color color;
   final Color fill;
   final Color gem;
-  ScallopFramePainter(
-      {required this.color, required this.fill, required this.gem});
+  ScallopFramePainter({
+    required this.color,
+    required this.fill,
+    required this.gem,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -413,11 +953,12 @@ class ScallopFramePainter extends CustomPainter {
       ..cubicTo(w * 0.59, 6, w * 0.63, crest + 6, w * 0.71, crest + 6)
       ..lineTo(w - 18, crest + 6);
     canvas.drawPath(
-        inner,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.8
-          ..color = color.withValues(alpha: 0.6));
+      inner,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8
+        ..color = color.withValues(alpha: 0.6),
+    );
     final pearl = Paint()..color = color;
     final pearlFill = Paint()..color = gem;
     for (final x in [10.0, w - 10]) {

@@ -323,7 +323,8 @@ class StoreServiceCard extends ConsumerWidget {
     final thumb = serviceThumb(ref, service.id);
     final duration = serviceDurationLabel(service.expectedDurationMinutes);
     void open() => Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => ServiceDetailScreen(serviceId: service.id)));
+        builder: (_) =>
+            ServiceDetailScreen(serviceId: service.id, initial: service)));
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,

@@ -265,14 +265,25 @@ void main() {
           .tab('all')!
           .sections
           .firstWhere((s) => s.type == StoreSectionType.serviceRail);
-      expect(rail.titleFor('christmas'), "The Season's Best");
-      expect(rail.titleFor('classic'), 'Handpicked for you');
+      expect(rail.titleFor(StoreThemes.christmas), "The Season's Best");
+      expect(rail.titleFor(StoreThemes.classic), 'Handpicked for you');
       final xmasOnly = defaultStorefront
           .tab('all')!
           .sections
           .firstWhere((s) => s.onlyThemes.contains('christmas'));
-      expect(xmasOnly.visibleFor('christmas'), isTrue);
-      expect(xmasOnly.visibleFor('classic'), isFalse);
+      expect(xmasOnly.visibleFor(StoreThemes.christmas), isTrue);
+      expect(xmasOnly.visibleFor(StoreThemes.classic), isFalse);
+      // An admin theme keyed "christmas-2026" on the Christmas look counts too.
+      final adminXmas = StoreTheme.fromJson(
+          {'id': 'christmas-2026', 'base': 'christmas'},
+          base: StoreThemes.christmas);
+      expect(xmasOnly.visibleFor(adminXmas), isTrue);
+      expect(rail.titleFor(adminXmas), "The Season's Best");
+      // Keywords typed in the admin panel arrive as one comma string.
+      expect(
+          const StoreSection(StoreSectionType.serviceGrid,
+              props: {'keywords': 'AC, air condition'}).keywords,
+          ['ac', 'air condition']);
     });
   });
 

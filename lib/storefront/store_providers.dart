@@ -151,7 +151,6 @@ final storeTabsProvider = Provider<List<StoreTab>>((ref) {
       kind: StoreTabKind.category,
       themeId: StoreThemes.classic.id,
       headline: c.label,
-      chip: 'Verified pros',
       categoryId: c.id,
       sections: categoryTabSections(c.label.toLowerCase()),
     ));
@@ -305,3 +304,30 @@ String timeAgo(DateTime at, DateTime now) {
   final weeks = d.inDays ~/ 7;
   return weeks == 1 ? '1 week ago' : '$weeks weeks ago';
 }
+
+// ---------------------------------------------------------------------------
+// Service pages wear their brand's look
+// ---------------------------------------------------------------------------
+
+/// The brand (ClapPro / HiGlow, null for CityCalls) a service's category
+/// belongs to, and that brand tab's theme as set in admin. Festival themes
+/// stay on the home page; service pages keep the everyday brand colours.
+final serviceLookProvider =
+    Provider.family<({StoreTheme theme, String? brand}), String?>(
+        (ref, categoryId) {
+  final layout = ref.watch(storefrontLayoutProvider);
+  final categories =
+      ref.watch(serviceCategoriesProvider).valueOrNull ?? const [];
+  final category = categoryId == null
+      ? null
+      : categories.where((c) => c.id == categoryId).firstOrNull;
+  final brand = category == null ? null : StoreBrands.brandFor(category.label);
+  final tab =
+      layout.tabs.where((t) => t.id == (brand ?? StoreBrands.all)).firstOrNull;
+  final fallback = brand == StoreBrands.clapPro
+      ? StoreThemes.clapPro.id
+      : brand == StoreBrands.hiGlow
+          ? StoreThemes.hiGlow.id
+          : StoreThemes.classic.id;
+  return (theme: layout.theme(tab?.themeId ?? fallback), brand: brand);
+});

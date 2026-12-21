@@ -5,6 +5,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/catalog_models.dart';
 import '../../providers/catalog_providers.dart';
+import '../../screens/service_browse_screen.dart';
+import '../../screens/service_detail_screen.dart';
+import '../banner_match.dart';
 import '../pricing.dart';
 import '../store_icons.dart';
 import '../store_layout.dart';
@@ -20,7 +23,11 @@ import 'store_kit.dart';
 class StoreHeroCarousel extends ConsumerStatefulWidget {
   final StoreSection section;
   final StoreTab tab;
-  const StoreHeroCarousel({super.key, required this.section, required this.tab});
+  const StoreHeroCarousel({
+    super.key,
+    required this.section,
+    required this.tab,
+  });
 
   @override
   ConsumerState<StoreHeroCarousel> createState() => _StoreHeroCarouselState();
@@ -28,8 +35,10 @@ class StoreHeroCarousel extends ConsumerStatefulWidget {
 
 class _StoreHeroCarouselState extends ConsumerState<StoreHeroCarousel> {
   static const _loops = 1000;
-  late final PageController _controller =
-      PageController(viewportFraction: 1, initialPage: _loops * 8);
+  late final PageController _controller = PageController(
+    viewportFraction: 1,
+    initialPage: _loops * 8,
+  );
   Timer? _timer;
   int _page = _loops * 8;
   bool _visible = true;
@@ -39,9 +48,11 @@ class _StoreHeroCarouselState extends ConsumerState<StoreHeroCarousel> {
     super.initState();
     _timer = Timer.periodic(const Duration(seconds: 5), (_) {
       if (!mounted || !_visible || !_controller.hasClients) return;
-      _controller.animateToPage(_page + 1,
-          duration: const Duration(milliseconds: 650),
-          curve: Curves.fastOutSlowIn);
+      _controller.animateToPage(
+        _page + 1,
+        duration: const Duration(milliseconds: 650),
+        curve: Curves.fastOutSlowIn,
+      );
     });
   }
 
@@ -58,37 +69,111 @@ class _StoreHeroCarouselState extends ConsumerState<StoreHeroCarousel> {
     super.dispose();
   }
 
-  List<StoreItem> _slides() {
+  /// Admin banners (with the banner each slide came from) once they load,
+  /// else the section's own slides.
+  List<({StoreItem item, AppBanner? banner})> _slides() {
     final path = widget.section.prop('bannerPath');
     if (path != null) {
       final banners = ref.watch(appBannersProvider(path)).valueOrNull;
       if (banners != null && banners.isNotEmpty) {
         return [
           for (final b in banners)
-            StoreItem(
-              eyebrow: b.tagLine,
-              title: '${b.titleLine1}\n${b.titleLine2}',
-              subtitle: b.description,
-              cta: b.buttonText,
-              image: b.imageUrl,
+            (
+              item: StoreItem(
+                eyebrow: b.tagLine,
+                title: '${b.titleLine1}\n${b.titleLine2}',
+                subtitle: b.description,
+                cta: b.buttonText,
+                image: b.imageUrl,
+              ),
+              banner: b,
             ),
         ];
       }
     }
-    return widget.section.items;
+    return [
+      for (final item in widget.section.items) (item: item, banner: null),
+    ];
   }
 
-  void _tap(StoreItem item) {
+  bool _opening = false;
+
+  void _tap(StoreItem item, AppBanner? banner) {
     if (item.action.type != StoreActionType.none) {
       runStoreAction(context, ref, item.action);
       return;
     }
-    // Brand / category tab banners open that tab's category.
+    if (banner != null) {
+      _openBanner(banner);
+      return;
+    }
+    _openTabCategory();
+  }
+
+  /// A banner opens the service the admin linked, else the service (or for
+  /// a general offer, the category) its title names.
+  Future<void> _openBanner(AppBanner banner) async {
+    final linked = banner.serviceId;
+    if (linked != null) {
+      runStoreAction(
+        context,
+        ref,
+        StoreAction(StoreActionType.service, linked),
+      );
+      return;
+    }
+    if (_opening) return;
+    _opening = true;
+    try {
+      final categories = await ref.read(serviceCategoriesProvider.future);
+      final tab = widget.tab;
+      final home = tab.categoryId != null
+          ? categories.where((c) => c.id == tab.categoryId).firstOrNull
+          : bannerHomeCategory(
+              tab.kind == StoreTabKind.brand ? tab.id : null,
+              categories,
+            );
+      final pool = await ref.read(browseServicesProvider(home?.id).future);
+      if (!mounted) return;
+      final target = matchBanner(
+        '${banner.titleLine1} ${banner.titleLine2}',
+        pool: pool,
+        categories: categories,
+        home: home,
+      );
+      final nav = Navigator.of(context);
+      switch (target) {
+        case BannerService(:final service):
+          nav.push(
+            MaterialPageRoute(
+              builder: (_) =>
+                  ServiceDetailScreen(serviceId: service.id, initial: service),
+            ),
+          );
+        case BannerCategory(:final categoryId):
+          nav.push(
+            MaterialPageRoute(
+              builder: (_) =>
+                  ServiceBrowseScreen(initialCategoryId: categoryId),
+            ),
+          );
+        case null:
+          _openTabCategory();
+      }
+    } catch (_) {
+      if (mounted) _openTabCategory();
+    } finally {
+      _opening = false;
+    }
+  }
+
+  // Brand / category tab banners open that tab's category.
+  void _openTabCategory() {
     final keywords = widget.tab.keywords.isNotEmpty
         ? widget.tab.keywords
         : widget.tab.categoryId != null
-            ? [widget.tab.label.toLowerCase()]
-            : const <String>[];
+        ? [widget.tab.label.toLowerCase()]
+        : const <String>[];
     runStoreAction(
       context,
       ref,
@@ -116,7 +201,9 @@ class _StoreHeroCarouselState extends ConsumerState<StoreHeroCarousel> {
               borderRadius: BorderRadius.circular(20),
               border: theme.festive
                   ? Border.all(
-                      color: theme.accent.withValues(alpha: 0.75), width: 1.4)
+                      color: theme.accent.withValues(alpha: 0.75),
+                      width: 1.4,
+                    )
                   : null,
               boxShadow: [
                 BoxShadow(
@@ -134,17 +221,23 @@ class _StoreHeroCarouselState extends ConsumerState<StoreHeroCarousel> {
                     controller: _controller,
                     onPageChanged: (p) => setState(() => _page = p),
                     itemBuilder: (_, i) {
-                      final item = slides[i % slides.length];
+                      final slide = slides[i % slides.length];
                       return _HeroSlide(
-                          item: item, theme: theme, onTap: () => _tap(item));
+                        item: slide.item,
+                        theme: theme,
+                        onTap: () => _tap(slide.item, slide.banner),
+                      );
                     },
                   ),
                   if (theme.festive)
                     Positioned.fill(
                       child: FestiveLayer(
                         effects: theme.effects
-                            .where((e) => e == FestiveEffect.stars ||
-                                e == FestiveEffect.sparkles)
+                            .where(
+                              (e) =>
+                                  e == FestiveEffect.stars ||
+                                  e == FestiveEffect.sparkles,
+                            )
                             .toList(),
                         accent: theme.accent,
                         density: 0.5,
@@ -186,7 +279,11 @@ class _HeroSlide extends StatelessWidget {
   final StoreItem item;
   final StoreTheme theme;
   final VoidCallback onTap;
-  const _HeroSlide({required this.item, required this.theme, required this.onTap});
+  const _HeroSlide({
+    required this.item,
+    required this.theme,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -212,10 +309,12 @@ class _HeroSlide extends StatelessWidget {
                 height: 210,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: RadialGradient(colors: [
-                    theme.accent.withValues(alpha: 0.38),
-                    theme.accent.withValues(alpha: 0),
-                  ]),
+                  gradient: RadialGradient(
+                    colors: [
+                      theme.accent.withValues(alpha: 0.38),
+                      theme.accent.withValues(alpha: 0),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -229,9 +328,15 @@ class _HeroSlide extends StatelessWidget {
                   shape: BoxShape.circle,
                   color: theme.accent.withValues(alpha: 0.14),
                   border: Border.all(
-                      color: theme.accent.withValues(alpha: 0.6), width: 1.5),
+                    color: theme.accent.withValues(alpha: 0.6),
+                    width: 1.5,
+                  ),
                 ),
-                child: Icon(storeIcon(item.icon), size: 52, color: light ? const Color(0xFF111827) : theme.accent),
+                child: Icon(
+                  storeIcon(item.icon),
+                  size: 52,
+                  color: light ? const Color(0xFF111827) : theme.accent,
+                ),
               ),
             ),
           ],
@@ -256,8 +361,10 @@ class _HeroSlide extends StatelessWidget {
               children: [
                 if ((item.eyebrow ?? '').isNotEmpty)
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: light ? ink : theme.accent),
@@ -322,9 +429,11 @@ class _HeroSlide extends StatelessWidget {
                             color: light ? theme.accent : theme.onAccent,
                           ),
                         ),
-                        Icon(Icons.chevron_right_rounded,
-                            size: 18,
-                            color: light ? theme.accent : theme.onAccent),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: light ? theme.accent : theme.onAccent,
+                        ),
                       ],
                     ),
                   ),
@@ -341,7 +450,11 @@ class _HeroSlide extends StatelessWidget {
 class StorePromoChips extends ConsumerWidget {
   final StoreSection section;
   final bool onHeader;
-  const StorePromoChips({super.key, required this.section, this.onHeader = true});
+  const StorePromoChips({
+    super.key,
+    required this.section,
+    this.onHeader = true,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -349,7 +462,10 @@ class StorePromoChips extends ConsumerWidget {
     if (section.items.isEmpty) return const SizedBox.shrink();
     final fg = onHeader ? theme.onHeader : StoreInk.title;
     final bg = onHeader
-        ? Color.alphaBlend(theme.onHeader.withValues(alpha: 0.08), theme.headerBottom)
+        ? Color.alphaBlend(
+            theme.onHeader.withValues(alpha: 0.08),
+            theme.headerBottom,
+          )
         : const Color(0xFFF6F6F6);
     final border = onHeader
         ? theme.accent.withValues(alpha: theme.darkHeader ? 0.55 : 0.0)
@@ -381,14 +497,18 @@ class StorePromoChips extends ConsumerWidget {
                       decoration: BoxDecoration(
                         color: onHeader && theme.darkHeader
                             ? theme.accent
-                            : (onHeader ? theme.onHeader : storeTint(item.title ?? '')),
+                            : (onHeader
+                                  ? theme.onHeader
+                                  : storeTint(item.title ?? '')),
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(storeIcon(item.icon),
-                          size: 14,
-                          color: onHeader && theme.darkHeader
-                              ? theme.onAccent
-                              : (onHeader ? theme.headerTop : Colors.white)),
+                      child: Icon(
+                        storeIcon(item.icon),
+                        size: 14,
+                        color: onHeader && theme.darkHeader
+                            ? theme.onAccent
+                            : (onHeader ? theme.headerTop : Colors.white),
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Text(
@@ -401,8 +521,11 @@ class StorePromoChips extends ConsumerWidget {
                     ),
                     if (item.action.type != StoreActionType.none) ...[
                       const SizedBox(width: 4),
-                      Icon(Icons.chevron_right_rounded,
-                          size: 18, color: fg.withValues(alpha: 0.8)),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: fg.withValues(alpha: 0.8),
+                      ),
                     ],
                   ],
                 ),
@@ -428,46 +551,51 @@ class StoreOfferTiles extends ConsumerWidget {
     if (items.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-      child: LayoutBuilder(builder: (context, c) {
-        const gap = 9.0;
-        final tall = (c.maxWidth - gap * 2) * 0.34;
-        final small = (c.maxWidth - tall - gap * 2) / 2;
-        final smallH = small * 1.02;
-        final rest = items.skip(1).take(4).toList();
-        return SizedBox(
-          height: smallH * 2 + gap,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(width: tall, child: _OfferTile(item: items.first, tall: true)),
-              const SizedBox(width: gap),
-              Expanded(
-                child: Column(
-                  children: [
-                    for (var row = 0; row < 2; row++) ...[
-                      if (row == 1) const SizedBox(height: gap),
-                      Expanded(
-                        child: Row(
-                          children: [
-                            for (var col = 0; col < 2; col++) ...[
-                              if (col == 1) const SizedBox(width: gap),
-                              Expanded(
-                                child: row * 2 + col < rest.length
-                                    ? _OfferTile(item: rest[row * 2 + col])
-                                    : const SizedBox.shrink(),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
+      child: LayoutBuilder(
+        builder: (context, c) {
+          const gap = 9.0;
+          final tall = (c.maxWidth - gap * 2) * 0.34;
+          final small = (c.maxWidth - tall - gap * 2) / 2;
+          final smallH = small * 1.02;
+          final rest = items.skip(1).take(4).toList();
+          return SizedBox(
+            height: smallH * 2 + gap,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: tall,
+                  child: _OfferTile(item: items.first, tall: true),
                 ),
-              ),
-            ],
-          ),
-        );
-      }),
+                const SizedBox(width: gap),
+                Expanded(
+                  child: Column(
+                    children: [
+                      for (var row = 0; row < 2; row++) ...[
+                        if (row == 1) const SizedBox(height: gap),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              for (var col = 0; col < 2; col++) ...[
+                                if (col == 1) const SizedBox(width: gap),
+                                Expanded(
+                                  child: row * 2 + col < rest.length
+                                      ? _OfferTile(item: rest[row * 2 + col])
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -481,11 +609,13 @@ class _OfferTile extends ConsumerWidget {
     final badge = item.badge;
     if (badge == null || !badge.contains('{price}')) return badge;
     if (item.action.type != StoreActionType.category) return null;
-    final category =
-        ref.watch(categoryByKeywordsProvider(item.action.keywords.join(',')));
+    final category = ref.watch(
+      categoryByKeywordsProvider(item.action.keywords.join(',')),
+    );
     if (category == null) return null;
-    final services =
-        ref.watch(homeServicePreviewProvider(category.id)).valueOrNull;
+    final services = ref
+        .watch(homeServicePreviewProvider(category.id))
+        .valueOrNull;
     final cheapest = services == null ? null : cheapestPrice(services);
     if (cheapest == null) return null;
     return badge.replaceAll('{price}', cheapest.display);
@@ -519,8 +649,11 @@ class _OfferTile extends ConsumerWidget {
                         stops: [0, 0.35],
                       ).createShader(r),
                       blendMode: BlendMode.dstIn,
-                      child: StoreImage(item.image,
-                          alignment: Alignment.centerRight, cacheWidth: 400),
+                      child: StoreImage(
+                        item.image,
+                        alignment: Alignment.centerRight,
+                        cacheWidth: 400,
+                      ),
                     ),
             ),
             if (tall)
@@ -537,20 +670,32 @@ class _OfferTile extends ConsumerWidget {
                     stops: [0, 0.3],
                   ).createShader(r),
                   blendMode: BlendMode.dstIn,
-                  child: StoreImage(item.image,
-                      fit: BoxFit.contain,
-                      alignment: Alignment.bottomCenter,
-                      cacheWidth: 400),
+                  child: StoreImage(
+                    item.image,
+                    fit: BoxFit.contain,
+                    alignment: Alignment.bottomCenter,
+                    cacheWidth: 400,
+                  ),
                 ),
               ),
             Padding(
-              padding: EdgeInsets.fromLTRB(tall ? 10 : 6, tall ? 12 : 0, tall ? 10 : 6, 8),
+              padding: EdgeInsets.fromLTRB(
+                tall ? 10 : 6,
+                tall ? 12 : 0,
+                tall ? 10 : 6,
+                8,
+              ),
               child: Column(
-                crossAxisAlignment:
-                    tall ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+                crossAxisAlignment: tall
+                    ? CrossAxisAlignment.start
+                    : CrossAxisAlignment.center,
                 children: [
                   if (!tall && (item.eyebrow != null || badge != null))
-                    _TilePill(eyebrow: item.eyebrow, badge: badge, theme: theme),
+                    _TilePill(
+                      eyebrow: item.eyebrow,
+                      badge: badge,
+                      theme: theme,
+                    ),
                   if (tall) ...[
                     Text(
                       title,
@@ -578,7 +723,9 @@ class _OfferTile extends ConsumerWidget {
                       const SizedBox(height: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 2),
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: theme.tag,
                           borderRadius: BorderRadius.circular(5),
@@ -655,8 +802,9 @@ class _TilePill extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
               decoration: BoxDecoration(
                 color: theme.tag,
-                borderRadius:
-                    const BorderRadius.only(bottomRight: Radius.circular(8)),
+                borderRadius: const BorderRadius.only(
+                  bottomRight: Radius.circular(8),
+                ),
               ),
               child: Text(
                 badge!,
@@ -687,7 +835,8 @@ class StoreSpotlight extends ConsumerWidget {
     if (item == null) return const SizedBox.shrink();
     // Festival tag colour when it is dark enough for white text, else the
     // tile surface (New Year's gold tag would wash the text out).
-    final base = item.color ??
+    final base =
+        item.color ??
         (theme.festive && theme.tag.computeLuminance() < 0.4
             ? theme.tag
             : theme.surface);
@@ -709,7 +858,14 @@ class StoreSpotlight extends ConsumerWidget {
               children: [
                 Positioned.fill(
                   child: FestiveLayer(
-                    effects: theme.effects,
+                    // Only the light particle effects fit inside a card.
+                    effects: theme.effects
+                        .where((e) =>
+                            !e.isBand &&
+                            e != FestiveEffect.lanterns &&
+                            e != FestiveEffect.crescent &&
+                            e != FestiveEffect.kites)
+                        .toList(),
                     accent: theme.accent,
                     density: 0.35,
                   ),
@@ -761,7 +917,9 @@ class StoreSpotlight extends ConsumerWidget {
                       if (item.cta != null)
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 7),
+                            horizontal: 14,
+                            vertical: 7,
+                          ),
                           decoration: BoxDecoration(
                             color: theme.headerBottom,
                             borderRadius: BorderRadius.circular(8),

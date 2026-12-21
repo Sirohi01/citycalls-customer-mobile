@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/catalog_search.dart';
 import '../storefront/pricing.dart';
+import '../storefront/service_groups.dart';
 import '../models/catalog_models.dart';
 import '../providers/catalog_providers.dart';
 import '../widgets/state_views.dart';
@@ -227,7 +228,7 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                                 error: error,
                                 compact: true,
                                 onRetry: () =>
-                                    ref.invalidate(serviceCategoriesProvider),
+                                    ref.invalidate(allServiceCategoriesProvider),
                               ),
                             ),
                           ),
@@ -245,7 +246,7 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                             error: categoryError,
                             compact: true,
                             onRetry: () =>
-                                ref.invalidate(serviceCategoriesProvider),
+                                ref.invalidate(allServiceCategoriesProvider),
                           ),
                         ),
                       SliverToBoxAdapter(
@@ -295,14 +296,39 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                               ),
                             );
                           }
+                          // A category page lists its services under
+                          // sub-category headings; search stays one list.
+                          final groups = !isSearching && selectedCategory != null
+                              ? groupServices(
+                                  items,
+                                  category: selectedCategory,
+                                  allCategories: ref
+                                          .watch(allServiceCategoriesProvider)
+                                          .valueOrNull ??
+                                      const [],
+                                )
+                              : const <ServiceGroup>[];
+                          final rows = <Object>[
+                            if (groups.length > 1)
+                              for (final g in groups) ...[g, ...g.services]
+                            else
+                              ...items,
+                          ];
                           return SliverPadding(
                             padding: const EdgeInsets.symmetric(horizontal: 16),
-                            sliver: SliverList.separated(
-                              itemCount: items.length,
-                              separatorBuilder: (_, __) =>
-                                  const SizedBox(height: 8),
-                              itemBuilder: (context, index) =>
-                                  _ServiceCard(service: items[index]),
+                            sliver: SliverList.builder(
+                              itemCount: rows.length,
+                              itemBuilder: (context, index) {
+                                final row = rows[index];
+                                if (row is ServiceGroup) {
+                                  return _GroupTitle(
+                                      group: row, first: index == 0);
+                                }
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: _ServiceCard(service: row as Service),
+                                );
+                              },
                             ),
                           );
                         },
@@ -331,6 +357,46 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
       ),
     );
   }
+}
+
+class _GroupTitle extends StatelessWidget {
+  final ServiceGroup group;
+  final bool first;
+  const _GroupTitle({required this.group, required this.first});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(2, first ? 2 : 14, 2, 10),
+        child: Row(
+          children: [
+            Icon(group.icon, size: 18, color: const Color(0xFF16A34A)),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                group.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              '${group.services.length}',
+              style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF94A3B8)),
+            ),
+            const SizedBox(width: 10),
+            const Expanded(
+                child: Divider(height: 1, color: Color(0xFFE2E8F0))),
+          ],
+        ),
+      );
 }
 
 class _CatalogLoading extends StatelessWidget {
@@ -802,7 +868,8 @@ class _ServiceCard extends ConsumerWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
         onTap: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => ServiceDetailScreen(serviceId: service.id))),
+            builder: (_) => ServiceDetailScreen(
+                serviceId: service.id, initial: service))),
         child: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
