@@ -125,7 +125,7 @@ final _petals = _particles(41, 26);
 final _kites = _particles(53, 6);
 final _bursts = _particles(67, 5);
 final _balloons = _particles(79, 9);
-final _hearts = _particles(83, 14);
+final _hearts = _particles(83, 22);
 final _lanterns = _particles(89, 5);
 final _gulal = _particles(97, 8);
 
@@ -610,7 +610,7 @@ class _FestivePainter extends CustomPainter {
       final x = p.x * size.width + math.sin(t * math.pi * 6 + p.phase) * 10;
       final r = 4.5 + p.size * 4.5;
       paint.color = colors[p.colorIndex].withValues(
-        alpha: (0.25 + 0.65 * (1 - rise)).clamp(0.0, 1.0),
+        alpha: (0.45 + 0.5 * (1 - rise)).clamp(0.0, 1.0),
       );
       canvas.save();
       canvas.translate(x, y);
