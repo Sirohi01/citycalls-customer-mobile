@@ -9,6 +9,11 @@ class CustomerAddress {
   final String pinCode;
   final bool isDefault;
 
+  /// Map pin saved with the address (from the phone's location). It travels
+  /// in the background — never shown to the customer.
+  final double? lat;
+  final double? lng;
+
   CustomerAddress({
     required this.id,
     this.label,
@@ -19,9 +24,12 @@ class CustomerAddress {
     required this.state,
     required this.pinCode,
     required this.isDefault,
+    this.lat,
+    this.lng,
   });
 
   factory CustomerAddress.fromJson(Map<String, dynamic> json) {
+    final geo = json['geo'];
     return CustomerAddress(
       id: json['_id'] as String,
       label: json['label'] as String?,
@@ -32,8 +40,25 @@ class CustomerAddress {
       state: json['state'] as String,
       pinCode: json['pinCode'] as String,
       isDefault: json['isDefault'] as bool? ?? false,
+      lat: geo is Map ? (geo['lat'] as num?)?.toDouble() : null,
+      lng: geo is Map ? (geo['lng'] as num?)?.toDouble() : null,
     );
   }
+}
+
+final _coordinatesOnly = RegExp(
+  r'^-?\d{1,3}\.\d+\s*,\s*-?\d{1,3}\.\d+$',
+);
+
+/// The landmark as the customer typed it. Older app builds wrote the map pin
+/// there ("Map: 28.61390, 77.20900"); the pin now travels separately as geo,
+/// so such a value is hidden and the field is left for the customer.
+String? visibleLandmark(String? landmark) {
+  final text = landmark?.trim();
+  if (text == null || text.isEmpty) return null;
+  if (text.toLowerCase().startsWith('map:')) return null;
+  if (_coordinatesOnly.hasMatch(text)) return null;
+  return text;
 }
 
 class Customer {

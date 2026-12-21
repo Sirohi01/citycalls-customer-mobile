@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../models/booking_models.dart';
+import '../../models/customer_models.dart' show visibleLandmark;
 import '../../providers/booking_providers.dart';
 import '../../providers/customer_providers.dart';
 import 'address_select_screen.dart';
@@ -207,7 +208,7 @@ class _BookingDetailsEditorState extends ConsumerState<_BookingDetailsEditor> {
   String _addressSummary(AddressDraft address) => [
     address.line1,
     address.line2,
-    address.landmark,
+    visibleLandmark(address.landmark),
     address.city,
     address.state,
     address.pinCode,
@@ -259,10 +260,12 @@ class _BookingDetailsEditorState extends ConsumerState<_BookingDetailsEditor> {
                       label: address.label,
                       line1: address.line1!,
                       line2: address.line2,
-                      landmark: address.landmark,
+                      landmark: visibleLandmark(address.landmark),
                       city: address.city,
                       state: address.state,
                       pinCode: address.pinCode,
+                      lat: address.lat,
+                      lng: address.lng,
                     );
                     return ListTile(
                       contentPadding: EdgeInsets.zero,

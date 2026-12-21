@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 import '../../models/booking_models.dart';
+import '../../models/customer_models.dart' show visibleLandmark;
 import '../../providers/booking_providers.dart';
 import '../../providers/customer_providers.dart';
 import '../../providers/service_request_providers.dart';
@@ -603,7 +604,7 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
                                       address.label,
                                       address.line1,
                                       address.line2,
-                                      address.landmark,
+                                      visibleLandmark(address.landmark),
                                       address.city,
                                       address.state,
                                       address.pinCode,

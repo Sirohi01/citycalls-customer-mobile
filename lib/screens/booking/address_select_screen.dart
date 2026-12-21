@@ -99,8 +99,6 @@ class _AddressSelectScreenState extends ConsumerState<AddressSelectScreen> {
         label: 'Home',
         line1: '',
         line2: area,
-        landmark:
-            'Map: ${place.latitude.toStringAsFixed(5)}, ${place.longitude.toStringAsFixed(5)}',
         city: place.city,
         state: place.state,
         pinCode: place.pinCode,
@@ -118,10 +116,12 @@ class _AddressSelectScreenState extends ConsumerState<AddressSelectScreen> {
       label: a.label,
       line1: a.line1 ?? '',
       line2: a.line2,
-      landmark: a.landmark,
+      landmark: visibleLandmark(a.landmark),
       city: a.city,
       state: a.state,
       pinCode: a.pinCode,
+      lat: a.lat,
+      lng: a.lng,
     );
     if (addressIsComplete(draft)) {
       _proceed(draft);
@@ -571,7 +571,7 @@ class _AddAddressSheetState extends ConsumerState<_AddAddressSheet> {
         _line1Controller.text = line1;
       }
       _line2Controller.text = p.line2 ?? '';
-      _landmarkController.text = p.landmark ?? '';
+      _landmarkController.text = visibleLandmark(p.landmark) ?? '';
       _cityController.text = p.city;
       _stateController.text = p.state;
       _pinCodeController.text = p.pinCode;
@@ -713,10 +713,8 @@ class _AddAddressSheetState extends ConsumerState<_AddAddressSheet> {
             (p.postalCode ?? '').trim().length >= 6) {
           _pinCodeController.text = p.postalCode!.trim().substring(0, 6);
         }
-        if (_landmarkController.text.trim().isEmpty) {
-          _landmarkController.text =
-              'Map: ${position.latitude.toStringAsFixed(5)}, ${position.longitude.toStringAsFixed(5)}';
-        }
+        // The pin itself is kept in _gotPosition and saved as geo; the
+        // landmark stays for the customer to type.
       });
     } catch (_) {
       if (mounted) {
@@ -762,6 +760,8 @@ class _AddAddressSheetState extends ConsumerState<_AddAddressSheet> {
               city: address.city,
               state: address.state,
               pinCode: address.pinCode,
+              lat: address.lat,
+              lng: address.lng,
             );
       } else {
         await ref
@@ -995,7 +995,7 @@ class _SelectedAddressSummary extends StatelessWidget {
         [
               address.line1,
               address.line2,
-              address.landmark,
+              visibleLandmark(address.landmark),
               address.city,
               address.state,
               address.pinCode,

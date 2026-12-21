@@ -1,8 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../data/catalog_search.dart';
 import '../storefront/pricing.dart';
 import '../storefront/service_groups.dart';
+import '../storefront/store_defaults.dart';
+import '../storefront/store_layout.dart';
+import '../storefront/store_providers.dart';
+import '../storefront/store_theme.dart';
+import '../storefront/widgets/store_kit.dart';
 import '../models/catalog_models.dart';
 import '../providers/catalog_providers.dart';
 import '../widgets/state_views.dart';
@@ -32,8 +38,9 @@ class ServiceBrowseScreen extends ConsumerStatefulWidget {
 
 class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
   late String? _selectedCategoryId = widget.initialCategoryId;
-  late final _searchController =
-      TextEditingController(text: widget.initialQuery?.trim() ?? '');
+  late final _searchController = TextEditingController(
+    text: widget.initialQuery?.trim() ?? '',
+  );
   final _resultsController = ScrollController();
   late String _query = _searchController.text;
 
@@ -44,9 +51,11 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
 
   void _openCategory(ServiceCategory category) {
     FocusScope.of(context).unfocus();
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => ServiceBrowseScreen(initialCategoryId: category.id),
-    ));
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ServiceBrowseScreen(initialCategoryId: category.id),
+      ),
+    );
   }
 
   @override
@@ -62,14 +71,17 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
     final search = CatalogSearch(_query);
     final isSearching = !search.isEmpty;
     final services = ref.watch(browseServicesProvider(_selectedCategoryId));
-    final productTypes =
-        isSearching ? ref.watch(catalogProductTypesProvider) : null;
+    final productTypes = isSearching
+        ? ref.watch(catalogProductTypesProvider)
+        : null;
     final canGoBack = widget.onBack != null || Navigator.canPop(context);
     final categoryList = categories.valueOrNull ?? const <ServiceCategory>[];
     final selectedCategory = _findCategory(categoryList, _selectedCategoryId);
     final isCategoryPage = widget.initialCategoryId != null;
     final headerTitle = isCategoryPage
-        ? selectedCategory?.label ?? 'Services'
+        ? selectedCategory == null
+              ? 'Services'
+              : StoreBrands.displayLabel(selectedCategory.label)
         : widget.title;
     final matchingCategories = isSearching && _selectedCategoryId == null
         ? search.matchingCategories(categoryList)
@@ -79,11 +91,11 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
         : null;
     final headerSubtitle = isSearching
         ? selectedCategory == null
-            ? 'Searching across all categories'
-            : 'Searching in ${selectedCategory.label}'
+              ? 'Searching across all categories'
+              : 'Searching in ${StoreBrands.displayLabel(selectedCategory.label)}'
         : isCategoryPage
-            ? 'Choose the right ${selectedCategory?.label.toLowerCase() ?? 'service'} option'
-            : 'Professional help for your home';
+        ? _categoryPageSubtitle(selectedCategory)
+        : 'Professional help for your home';
 
     return Scaffold(
       backgroundColor: const Color(0xFFF6F8FA),
@@ -102,7 +114,7 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                   colors: [
                     Color(0xFFEAF7EF),
                     Color(0xFFF5FBF7),
-                    Color(0xFFF6F8FA)
+                    Color(0xFFF6F8FA),
                   ],
                   stops: [0, 0.55, 1],
                 ),
@@ -144,9 +156,10 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                             Text(
                               headerSubtitle,
                               style: const TextStyle(
-                                  fontSize: 13,
-                                  color: Color(0xFF64748B),
-                                  fontWeight: FontWeight.w500),
+                                fontSize: 13,
+                                color: Color(0xFF64748B),
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ],
                         ),
@@ -155,7 +168,8 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                         icon: Icons.notifications_none_rounded,
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(
-                              builder: (_) => const NotificationsScreen()),
+                            builder: (_) => const NotificationsScreen(),
+                          ),
                         ),
                       ),
                     ],
@@ -171,9 +185,10 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                       border: Border.all(color: const Color(0xFFE2E8F0)),
                       boxShadow: [
                         BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.035),
-                            blurRadius: 14,
-                            offset: const Offset(0, 6))
+                          color: Colors.black.withValues(alpha: 0.035),
+                          blurRadius: 14,
+                          offset: const Offset(0, 6),
+                        ),
                       ],
                     ),
                     child: TextField(
@@ -184,9 +199,14 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                       decoration: InputDecoration(
                         hintText: 'Search categories or services',
                         hintStyle: const TextStyle(
-                            color: Color(0xFF94A3B8), fontSize: 13.5),
-                        prefixIcon: const Icon(Icons.search_rounded,
-                            color: Color(0xFF64748B), size: 21),
+                          color: Color(0xFF94A3B8),
+                          fontSize: 13.5,
+                        ),
+                        prefixIcon: const Icon(
+                          Icons.search_rounded,
+                          color: Color(0xFF64748B),
+                          size: 21,
+                        ),
                         suffixIcon: _query.isEmpty
                             ? null
                             : IconButton(
@@ -197,8 +217,9 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                                 },
                               ),
                         border: InputBorder.none,
-                        contentPadding:
-                            const EdgeInsets.symmetric(vertical: 14),
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                        ),
                       ),
                     ),
                   ),
@@ -214,21 +235,24 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(0, 8, 0, 14),
                             child: categories.when(
-                              data: (cats) => _CategoryImageRail(
+                              data: (cats) => _CategoryDirectory(
                                 categories: cats,
                                 selectedCategoryId: _selectedCategoryId,
                                 onSelect: (id) =>
                                     setState(() => _selectedCategoryId = id),
                               ),
                               loading: () => const SizedBox(
-                                  height: 132,
-                                  child: Center(
-                                      child: CircularProgressIndicator())),
+                                height: 132,
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
+                              ),
                               error: (error, _) => AppErrorView(
                                 error: error,
                                 compact: true,
-                                onRetry: () =>
-                                    ref.invalidate(allServiceCategoriesProvider),
+                                onRetry: () => ref.invalidate(
+                                  allServiceCategoriesProvider,
+                                ),
                               ),
                             ),
                           ),
@@ -263,8 +287,7 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                           final items = search.matchingServices(
                             allItems,
                             categories: categoryList,
-                            productTypes:
-                                productTypes?.valueOrNull ?? const [],
+                            productTypes: productTypes?.valueOrNull ?? const [],
                           );
                           if (items.isEmpty) {
                             if (isSearching &&
@@ -277,8 +300,9 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                               return SliverToBoxAdapter(
                                 child: AppErrorView(
                                   error: metadataError,
-                                  onRetry: () =>
-                                      ref.invalidate(catalogProductTypesProvider),
+                                  onRetry: () => ref.invalidate(
+                                    catalogProductTypesProvider,
+                                  ),
                                 ),
                               );
                             }
@@ -298,11 +322,13 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                           }
                           // A category page lists its services under
                           // sub-category headings; search stays one list.
-                          final groups = !isSearching && selectedCategory != null
+                          final groups =
+                              !isSearching && selectedCategory != null
                               ? groupServices(
                                   items,
                                   category: selectedCategory,
-                                  allCategories: ref
+                                  allCategories:
+                                      ref
                                           .watch(allServiceCategoriesProvider)
                                           .valueOrNull ??
                                       const [],
@@ -322,7 +348,9 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                                 final row = rows[index];
                                 if (row is ServiceGroup) {
                                   return _GroupTitle(
-                                      group: row, first: index == 0);
+                                    group: row,
+                                    first: index == 0,
+                                  );
                                 }
                                 return Padding(
                                   padding: const EdgeInsets.only(bottom: 8),
@@ -337,7 +365,8 @@ class _ServiceBrowseScreenState extends ConsumerState<ServiceBrowseScreen> {
                           child: AppErrorView(
                             error: error,
                             onRetry: () => ref.invalidate(
-                                browseServicesProvider(_selectedCategoryId)),
+                              browseServicesProvider(_selectedCategoryId),
+                            ),
                           ),
                         ),
                       ),
@@ -366,37 +395,37 @@ class _GroupTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.fromLTRB(2, first ? 2 : 14, 2, 10),
-        child: Row(
-          children: [
-            Icon(group.icon, size: 18, color: const Color(0xFF16A34A)),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                group.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
+    padding: EdgeInsets.fromLTRB(2, first ? 2 : 14, 2, 10),
+    child: Row(
+      children: [
+        Icon(group.icon, size: 18, color: const Color(0xFF16A34A)),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            group.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF0F172A),
             ),
-            const SizedBox(width: 6),
-            Text(
-              '${group.services.length}',
-              style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF94A3B8)),
-            ),
-            const SizedBox(width: 10),
-            const Expanded(
-                child: Divider(height: 1, color: Color(0xFFE2E8F0))),
-          ],
+          ),
         ),
-      );
+        const SizedBox(width: 6),
+        Text(
+          '${group.services.length}',
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF94A3B8),
+          ),
+        ),
+        const SizedBox(width: 10),
+        const Expanded(child: Divider(height: 1, color: Color(0xFFE2E8F0))),
+      ],
+    ),
+  );
 }
 
 class _CatalogLoading extends StatelessWidget {
@@ -444,7 +473,7 @@ class _MatchingCategories extends StatelessWidget {
                 final category = categories[index];
                 return Center(
                   child: ActionChip(
-                    label: Text(category.label),
+                    label: Text(StoreBrands.displayLabel(category.label)),
                     avatar: const Icon(Icons.chevron_right_rounded, size: 18),
                     onPressed: () => onSelect(category),
                   ),
@@ -483,9 +512,10 @@ class _IconButtonShell extends StatelessWidget {
                 border: Border.all(color: const Color(0xFFE2E8F0)),
                 boxShadow: [
                   BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.035),
-                      blurRadius: 12,
-                      offset: const Offset(0, 5))
+                    color: Colors.black.withValues(alpha: 0.035),
+                    blurRadius: 12,
+                    offset: const Offset(0, 5),
+                  ),
                 ],
               ),
               child: Icon(icon, color: const Color(0xFF0F172A), size: 21),
@@ -497,6 +527,13 @@ class _IconButtonShell extends StatelessWidget {
   }
 }
 
+String _categoryPageSubtitle(ServiceCategory? category) {
+  if (category == null) return 'Choose the right service option';
+  final brand = StoreBrands.brandFor(category.label);
+  if (brand != null) return StoreBrands.tagline(brand);
+  return 'Choose the right ${category.label.toLowerCase()} option';
+}
+
 ServiceCategory? _findCategory(List<ServiceCategory> categories, String? id) {
   if (id == null) return null;
   for (final category in categories) {
@@ -505,184 +542,397 @@ ServiceCategory? _findCategory(List<ServiceCategory> categories, String? id) {
   return null;
 }
 
-class _CategoryImageRail extends StatelessWidget {
+/// The All Categories directory: the two brands as photo cards (they open
+/// their own themed store), then every other category as a grid that
+/// filters the list below.
+class _CategoryDirectory extends ConsumerWidget {
   final List<ServiceCategory> categories;
   final String? selectedCategoryId;
   final ValueChanged<String?> onSelect;
 
-  const _CategoryImageRail(
-      {required this.categories,
-      required this.selectedCategoryId,
-      required this.onSelect});
+  const _CategoryDirectory({
+    required this.categories,
+    required this.selectedCategoryId,
+    required this.onSelect,
+  });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (categories.isEmpty) return const SizedBox.shrink();
+    final brands = <String, ServiceCategory>{};
+    final others = <ServiceCategory>[];
+    for (final c in categories) {
+      final brand = StoreBrands.brandFor(c.label);
+      if (brand == null) {
+        others.add(c);
+      } else {
+        brands.putIfAbsent(brand, () => c);
+      }
+    }
+    final layout = ref.watch(storefrontLayoutProvider);
+    final brandIds = [
+      for (final id in [StoreBrands.clapPro, StoreBrands.hiGlow])
+        if (brands.containsKey(id)) id,
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          child: Text(
-            'Our Categories',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF0F172A),
-              letterSpacing: -0.3,
+        if (brandIds.isNotEmpty) ...[
+          const _DirectoryTitle('Our brands'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                for (final (i, id) in brandIds.indexed) ...[
+                  if (i > 0) const SizedBox(width: 10),
+                  Expanded(
+                    child: _BrandCard(
+                      brand: id,
+                      theme: layout.theme(id),
+                      onTap: () {
+                        FocusScope.of(context).unfocus();
+                        runStoreAction(
+                          context,
+                          ref,
+                          StoreAction(StoreActionType.tab, id),
+                        );
+                        Navigator.of(context).popUntil((r) => r.isFirst);
+                      },
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 76 + 2 * MediaQuery.textScalerOf(context).scale(12),
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: categories.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 5),
-            itemBuilder: (context, index) {
-              final category = categories[index];
-              final isSelected = selectedCategoryId == category.id;
-              return _CategoryImageCard(
-                category: category,
-                index: index,
-                selected: isSelected,
-                onTap: () => onSelect(isSelected ? null : category.id),
-              );
-            },
+          const SizedBox(height: 20),
+        ],
+        if (others.isNotEmpty) ...[
+          _DirectoryTitle(
+            'Categories',
+            trailing: selectedCategoryId == null ? null : 'Show all',
+            onTrailing: () => onSelect(null),
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: LayoutBuilder(
+              builder: (context, c) {
+                const gap = 10.0;
+                final columns = others.length <= 3
+                    ? 3
+                    : c.maxWidth < 340
+                    ? 3
+                    : 4;
+                final w = (c.maxWidth - gap * (columns - 1)) / columns;
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (final category in others)
+                      SizedBox(
+                        width: w,
+                        child: _CategoryTile(
+                          category: category,
+                          selected: selectedCategoryId == category.id,
+                          onTap: () => onSelect(
+                            selectedCategoryId == category.id
+                                ? null
+                                : category.id,
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ],
     );
   }
 }
 
-class _CategoryImageCard extends ConsumerWidget {
-  final ServiceCategory category;
-  final int index;
-  final bool selected;
-  final VoidCallback onTap;
+class _DirectoryTitle extends StatelessWidget {
+  final String text;
+  final String? trailing;
+  final VoidCallback? onTrailing;
+  const _DirectoryTitle(this.text, {this.trailing, this.onTrailing});
 
-  const _CategoryImageCard({
-    required this.category,
-    required this.index,
-    required this.selected,
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 8, 10),
+    child: SizedBox(
+      height: 30,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF0F172A),
+                letterSpacing: -0.3,
+              ),
+            ),
+          ),
+          if (trailing != null)
+            TextButton(
+              onPressed: onTrailing,
+              style: TextButton.styleFrom(
+                foregroundColor: const Color(0xFF16A34A),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                visualDensity: VisualDensity.compact,
+                textStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              child: Text(trailing!),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _BrandCard extends StatelessWidget {
+  final String brand;
+  final StoreTheme theme;
+  final VoidCallback onTap;
+  const _BrandCard({
+    required this.brand,
+    required this.theme,
     required this.onTap,
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final width = (MediaQuery.of(context).size.width - 32 - 4 * 5) / 5;
-    final color = _categoryIconColors[index % _categoryIconColors.length];
-    return GestureDetector(
-      onTap: onTap,
-      child: SizedBox(
-        width: width,
-        child: Column(
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              height: 66,
-              width: width,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(2),
-                border: Border.all(
-                    color: selected ? color : color.withValues(alpha: 0.16),
-                    width: selected ? 1.5 : 1),
-                boxShadow: [
-                  BoxShadow(
-                    color:
-                        Colors.black.withValues(alpha: selected ? 0.08 : 0.045),
-                    blurRadius: selected ? 16 : 12,
-                    offset: const Offset(0, 4),
-                  )
-                ],
-              ),
-              child: Center(
-                child: ref.watch(masterMediaProvider(category.id)).when(
-                      data: (media) {
-                        String? url;
-                        for (final file in media) {
-                          if (!file.isVideo &&
-                              file.category == 'CATALOG_IMAGE') {
-                            url = ref
-                                .read(catalogRepositoryProvider)
-                                .resolveMediaUrl(file);
-                            break;
-                          }
-                        }
-                        url ??= media.where((m) => !m.isVideo).isEmpty
-                            ? null
-                            : ref
-                                .read(catalogRepositoryProvider)
-                                .resolveMediaUrl(
-                                    media.where((m) => !m.isVideo).first);
-                        if (url != null) {
-                          return Image.network(
-                            url,
-                            width: width,
-                            height: 66,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => Icon(
-                                _getCategoryIcon(category.label),
-                                color: color,
-                                size: 32),
-                          );
-                        }
-                        return Icon(_getCategoryIcon(category.label),
-                            color: color, size: 32);
-                      },
-                      loading: () => SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: color)),
-                      error: (_, __) => Icon(_getCategoryIcon(category.label),
-                          color: color, size: 32),
+  Widget build(BuildContext context) {
+    final base = theme.header.first;
+    return Semantics(
+      button: true,
+      label: '${StoreBrands.label(brand)}, ${StoreBrands.tagline(brand)}',
+      child: Material(
+        color: base,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: 150,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                StoreImage(
+                  StoreBrands.art(brand),
+                  alignment: StoreBrands.artAlignment(brand),
+                ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0.3, 0.76],
+                      colors: [base.withValues(alpha: 0), base],
                     ),
-              ),
+                  ),
+                ),
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 11,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        StoreBrands.label(brand),
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 19,
+                          height: 1.1,
+                          fontWeight: FontWeight.w900,
+                          color: theme.onHeader,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              StoreBrands.tagline(brand),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: theme.onHeader.withValues(alpha: 0.82),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            width: 24,
+                            height: 24,
+                            decoration: BoxDecoration(
+                              color: theme.tag,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 15,
+                              color: theme.onTag,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 5),
-            Text(
-              category.label,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10.8,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
-                height: 1.08,
-                color: selected ? color : const Color(0xFF334155),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-const _categoryIconColors = [
-  Color(0xFF2563EB),
-  Color(0xFF16A34A),
-  Color(0xFF9333EA),
-  Color(0xFFF97316),
-  Color(0xFFDB2777),
-];
+class _CategoryTile extends ConsumerWidget {
+  final ServiceCategory category;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _CategoryTile({
+    required this.category,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final color = _getCategoryColor(category.label);
+    final media = ref.watch(masterMediaProvider(category.id)).valueOrNull;
+    final photo =
+        media
+            ?.where((f) => !f.isVideo && f.category == 'CATALOG_IMAGE')
+            .firstOrNull ??
+        media?.where((f) => !f.isVideo).firstOrNull;
+    final url = photo == null
+        ? null
+        : ref
+              .read(catalogRepositoryProvider)
+              .resolveMediaThumbnailUrl(photo, size: 256);
+    const green = Color(0xFF16A34A);
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: category.label,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFFF0FDF4) : Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected ? green : const Color(0xFFE2E8F0),
+              width: selected ? 1.6 : 1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: selected ? 0.07 : 0.035),
+                blurRadius: selected ? 14 : 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              Stack(
+                children: [
+                  AspectRatio(
+                    aspectRatio: 1.15,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      padding: const EdgeInsets.all(6),
+                      child: StoreImage(
+                        url,
+                        fit: BoxFit.contain,
+                        cacheWidth: 256,
+                        fallback: Icon(
+                          _getCategoryIcon(category.label),
+                          color: color,
+                          size: 34,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (selected)
+                    const Positioned(
+                      top: 4,
+                      right: 4,
+                      child: CircleAvatar(
+                        radius: 9,
+                        backgroundColor: green,
+                        child: Icon(
+                          Icons.check_rounded,
+                          size: 13,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 7),
+              SizedBox(
+                height: 2 * MediaQuery.textScalerOf(context).scale(12.5) * 1.2,
+                child: Center(
+                  child: Text(
+                    category.label,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.2,
+                      fontWeight: FontWeight.w700,
+                      color: selected
+                          ? const Color(0xFF15803D)
+                          : const Color(0xFF1E293B),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _CatalogSummary extends StatelessWidget {
   final bool isSearching;
   final ServiceCategory? category;
 
-  const _CatalogSummary(
-      {required this.isSearching, required this.category});
+  const _CatalogSummary({required this.isSearching, required this.category});
 
   @override
   Widget build(BuildContext context) {
-    final title = isSearching ? 'Services' : category?.label ?? 'All Services';
-    final subtitle = category == null
+    final c = category;
+    final title = isSearching
+        ? 'Services'
+        : c == null
+        ? 'All Services'
+        : StoreBrands.displayLabel(c.label);
+    final subtitle = c == null
         ? 'Browse every available CityCalls service'
         : 'Handpicked services in this category';
 
@@ -692,19 +942,25 @@ class _CatalogSummary extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title,
-                  style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF0F172A),
-                      letterSpacing: -0.2)),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0F172A),
+                  letterSpacing: -0.2,
+                ),
+              ),
               if (!isSearching) ...[
                 const SizedBox(height: 2),
-                Text(subtitle,
-                    style: const TextStyle(
-                        fontSize: 12.5,
-                        color: Color(0xFF64748B),
-                        fontWeight: FontWeight.w500)),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: Color(0xFF64748B),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
               ],
             ],
           ),
@@ -712,19 +968,26 @@ class _CatalogSummary extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
-              borderRadius: BorderRadius.circular(999)),
+            color: const Color(0xFFEFF6FF),
+            borderRadius: BorderRadius.circular(999),
+          ),
           child: const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.verified_user_outlined,
-                  size: 14, color: Color(0xFF2563EB)),
+              Icon(
+                Icons.verified_user_outlined,
+                size: 14,
+                color: Color(0xFF2563EB),
+              ),
               SizedBox(width: 5),
-              Text('Verified',
-                  style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF2563EB))),
+              Text(
+                'Verified',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF2563EB),
+                ),
+              ),
             ],
           ),
         ),
@@ -749,17 +1012,20 @@ class _TrustStrip extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
           _BottomInfoItem(
-              icon: Icons.verified_user,
-              color: Color(0xFF2563EB),
-              text: 'Verified\nPros'),
+            icon: Icons.verified_user,
+            color: Color(0xFF2563EB),
+            text: 'Verified\nPros',
+          ),
           _BottomInfoItem(
-              icon: Icons.schedule_rounded,
-              color: Color(0xFF16A34A),
-              text: 'On-time\nVisit'),
+            icon: Icons.schedule_rounded,
+            color: Color(0xFF16A34A),
+            text: 'On-time\nVisit',
+          ),
           _BottomInfoItem(
-              icon: Icons.payments_outlined,
-              color: Color(0xFFF97316),
-              text: 'Clear\nPricing'),
+            icon: Icons.payments_outlined,
+            color: Color(0xFFF97316),
+            text: 'Clear\nPricing',
+          ),
         ],
       ),
     );
@@ -771,8 +1037,11 @@ class _BottomInfoItem extends StatelessWidget {
   final Color color;
   final String text;
 
-  const _BottomInfoItem(
-      {required this.icon, required this.color, required this.text});
+  const _BottomInfoItem({
+    required this.icon,
+    required this.color,
+    required this.text,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -781,12 +1050,15 @@ class _BottomInfoItem extends StatelessWidget {
       children: [
         Icon(icon, color: color, size: 19),
         const SizedBox(width: 8),
-        Text(text,
-            style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF0F172A),
-                height: 1.1)),
+        Text(
+          text,
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF0F172A),
+            height: 1.1,
+          ),
+        ),
       ],
     );
   }
@@ -867,9 +1139,12 @@ class _ServiceCard extends ConsumerWidget {
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => ServiceDetailScreen(
-                serviceId: service.id, initial: service))),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) =>
+                ServiceDetailScreen(serviceId: service.id, initial: service),
+          ),
+        ),
         child: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
@@ -877,9 +1152,10 @@ class _ServiceCard extends ConsumerWidget {
             border: Border.all(color: const Color(0xFFE2E8F0)),
             boxShadow: [
               BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 12,
-                  offset: const Offset(0, 5))
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 12,
+                offset: const Offset(0, 5),
+              ),
             ],
           ),
           child: Row(
@@ -888,8 +1164,9 @@ class _ServiceCard extends ConsumerWidget {
                 width: 96,
                 height: 72,
                 decoration: BoxDecoration(
-                    color: themeColor.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(15)),
+                  color: themeColor.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(15),
+                ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(15),
                   child: thumbnailUrl != null
@@ -901,9 +1178,8 @@ class _ServiceCard extends ConsumerWidget {
                               Icon(themeIcon, color: themeColor, size: 34),
                           loadingBuilder: (context, child, progress) =>
                               progress == null
-                                  ? child
-                                  : Icon(themeIcon,
-                                      color: themeColor, size: 34),
+                              ? child
+                              : Icon(themeIcon, color: themeColor, size: 34),
                         )
                       : Icon(themeIcon, color: themeColor, size: 34),
                 ),
@@ -913,37 +1189,53 @@ class _ServiceCard extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(service.name,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
-                            color: Color(0xFF0F172A),
-                            height: 1.2),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis),
+                    Text(
+                      service.name,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                        color: Color(0xFF0F172A),
+                        height: 1.2,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        Icon(Icons.schedule_rounded,
-                            size: 14, color: themeColor),
+                        Icon(
+                          Icons.schedule_rounded,
+                          size: 14,
+                          color: themeColor,
+                        ),
                         const SizedBox(width: 5),
-                        Text('~${service.expectedDurationMinutes} min',
-                            style: const TextStyle(
-                                color: Color(0xFF64748B),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600)),
+                        Text(
+                          '~${service.expectedDurationMinutes} min',
+                          style: const TextStyle(
+                            color: Color(0xFF64748B),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                         const SizedBox(width: 10),
-                        const Icon(Icons.verified_rounded,
-                            size: 14, color: Color(0xFF16A34A)),
+                        const Icon(
+                          Icons.verified_rounded,
+                          size: 14,
+                          color: Color(0xFF16A34A),
+                        ),
                         const SizedBox(width: 4),
                         const Expanded(
-                            child: Text('Verified',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    color: Color(0xFF64748B),
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600))),
+                          child: Text(
+                            'Verified',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Color(0xFF64748B),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 9),
@@ -952,25 +1244,30 @@ class _ServiceCard extends ConsumerWidget {
                         RichText(
                           text: TextSpan(
                             style: const TextStyle(
-                                color: Color(0xFF64748B), fontSize: 11),
+                              color: Color(0xFF64748B),
+                              fontSize: 11,
+                            ),
                             children: [
                               TextSpan(
-                                  text: price.lead.isEmpty
-                                      ? 'Starts at '
-                                      : '${price.lead} '),
+                                text: price.lead.isEmpty
+                                    ? 'Starts at '
+                                    : '${price.lead} ',
+                              ),
                               TextSpan(
                                 text: price.display,
                                 style: TextStyle(
-                                    color: themeColor,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w900),
+                                  color: themeColor,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w900,
+                                ),
                               ),
                               if (price.hasDiscount) ...[
                                 const TextSpan(text: '  '),
                                 TextSpan(
                                   text: price.compareAtDisplay,
                                   style: const TextStyle(
-                                      decoration: TextDecoration.lineThrough),
+                                    decoration: TextDecoration.lineThrough,
+                                  ),
                                 ),
                               ],
                             ],
@@ -981,10 +1278,14 @@ class _ServiceCard extends ConsumerWidget {
                           width: 30,
                           height: 30,
                           decoration: BoxDecoration(
-                              color: themeColor.withValues(alpha: 0.1),
-                              shape: BoxShape.circle),
-                          child: Icon(Icons.arrow_forward_rounded,
-                              color: themeColor, size: 18),
+                            color: themeColor.withValues(alpha: 0.1),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.arrow_forward_rounded,
+                            color: themeColor,
+                            size: 18,
+                          ),
                         ),
                       ],
                     ),

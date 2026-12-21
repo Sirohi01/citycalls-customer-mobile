@@ -76,6 +76,7 @@ class AddressDraft {
     'state': state,
     'pinCode': pinCode,
     'country': 'India',
+    if (lat != null && lng != null) 'geo': {'lat': lat, 'lng': lng},
   };
 }
 

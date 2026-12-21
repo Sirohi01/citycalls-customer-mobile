@@ -717,11 +717,13 @@ class _CategoryCell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final brand = StoreBrands.brandFor(category.label);
-    final photo = ref
-        .watch(masterMediaProvider(category.id))
-        .valueOrNull
-        ?.where((f) => f.category == 'CATALOG_IMAGE')
-        .firstOrNull;
+    final photo = brand != null
+        ? null
+        : ref
+            .watch(masterMediaProvider(category.id))
+            .valueOrNull
+            ?.where((f) => f.category == 'CATALOG_IMAGE')
+            .firstOrNull;
     final repo = ref.read(catalogRepositoryProvider);
     final url =
         photo == null ? null : repo.resolveMediaThumbnailUrl(photo, size: 256);
@@ -740,23 +742,25 @@ class _CategoryCell extends ConsumerWidget {
         children: [
           AspectRatio(
             aspectRatio: 1,
-            child: Container(
-              decoration: BoxDecoration(
-                color: brandTheme?.panel ?? const Color(0xFFE6F3F3),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              padding: const EdgeInsets.all(8),
-              child: StoreImage(
-                url,
-                fit: BoxFit.contain,
-                cacheWidth: 256,
-                fallback: Icon(
-                  storeIcon(brand ?? category.label),
-                  size: 30,
-                  color: brandTheme?.accent ?? storeTint(category.label),
-                ),
-              ),
-            ),
+            child: brand != null
+                ? _BrandCategoryArt(brand: brand, accent: brandTheme?.accent)
+                : Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE6F3F3),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    padding: const EdgeInsets.all(8),
+                    child: StoreImage(
+                      url,
+                      fit: BoxFit.contain,
+                      cacheWidth: 256,
+                      fallback: Icon(
+                        storeIcon(category.label),
+                        size: 30,
+                        color: storeTint(category.label),
+                      ),
+                    ),
+                  ),
           ),
           const SizedBox(height: 6),
           Text(
@@ -769,6 +773,49 @@ class _CategoryCell extends ConsumerWidget {
               height: 1.2,
               fontWeight: FontWeight.w500,
               color: StoreInk.title,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A brand category's tile: the brand's own photo with its colour along the
+/// bottom (the catalog's photo can still carry the old category name).
+class _BrandCategoryArt extends StatelessWidget {
+  final String brand;
+  final Color? accent;
+  const _BrandCategoryArt({required this.brand, this.accent});
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = accent ?? storeTint(brand);
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: tint.withValues(alpha: 0.55), width: 1.4),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          StoreImage(
+            StoreBrands.art(brand),
+            alignment: StoreBrands.artAlignment(brand),
+            fallback: ColoredBox(
+              color: tint.withValues(alpha: 0.18),
+              child: Icon(storeIcon(brand), size: 30, color: tint),
+            ),
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: const [0.55, 1],
+                colors: [Colors.transparent, tint.withValues(alpha: 0.6)],
+              ),
             ),
           ),
         ],

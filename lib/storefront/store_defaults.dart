@@ -31,6 +31,29 @@ abstract final class StoreBrands {
 
   static String label(String brandId) =>
       brandId == hiGlow ? 'HiGlow' : brandId == clapPro ? 'ClapPro' : 'CityCalls';
+
+  /// What the customer sees for a catalog category: the brand categories
+  /// ("Help Now", "Beauty Saloon" in the catalog) show as their brand.
+  static String displayLabel(String categoryLabel) {
+    final brand = brandFor(categoryLabel);
+    return brand == null ? categoryLabel : label(brand);
+  }
+
+  static String tagline(String brandId) => brandId == hiGlow
+      ? 'Salon & spa at home'
+      : brandId == clapPro
+          ? 'Helpers by the hour'
+          : 'Home services';
+
+  /// Built-in photo of the brand, shown where a category tile would use the
+  /// catalog's own image (which can still carry the old category name).
+  static String art(String brandId) => brandId == hiGlow
+      ? 'assets/salon_top_bannar/cuting.png'
+      : 'assets/home/clappro_helpers.jpg';
+
+  /// Where [art] keeps its subject in frame when cropped.
+  static Alignment artAlignment(String brandId) =>
+      brandId == hiGlow ? const Alignment(0.2, -0.4) : const Alignment(0, -0.5);
 }
 
 const _homeBanners = '/public/customer-app/home-banners';

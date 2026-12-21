@@ -134,6 +134,8 @@ class CustomerRepository {
     required String city,
     required String state,
     required String pinCode,
+    double? lat,
+    double? lng,
   }) async {
     await _client.dio.post('/customers/me/addresses', data: {
       if (label != null && label.isNotEmpty) 'label': label,
@@ -143,9 +145,12 @@ class CustomerRepository {
       'city': city,
       'state': state,
       'pinCode': pinCode,
+      if (lat != null && lng != null) 'geo': {'lat': lat, 'lng': lng},
     });
   }
 
+  // line2 and landmark are always sent so clearing one in the form clears it
+  // on the server too (an old "Map: …" landmark included).
   Future<void> updateAddress(
     String customerId,
     String addressId, {
@@ -156,16 +161,19 @@ class CustomerRepository {
     required String city,
     required String state,
     required String pinCode,
+    double? lat,
+    double? lng,
   }) async {
     await _client.dio
         .patch('/customers/me/addresses/$addressId', data: {
       if (label != null && label.isNotEmpty) 'label': label,
       'line1': line1,
-      if (line2 != null && line2.isNotEmpty) 'line2': line2,
-      if (landmark != null && landmark.isNotEmpty) 'landmark': landmark,
+      'line2': line2?.trim() ?? '',
+      'landmark': landmark?.trim() ?? '',
       'city': city,
       'state': state,
       'pinCode': pinCode,
+      if (lat != null && lng != null) 'geo': {'lat': lat, 'lng': lng},
     });
   }
 

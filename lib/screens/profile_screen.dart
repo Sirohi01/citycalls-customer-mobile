@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../app_navigator.dart';
+import '../models/service_request_models.dart';
 import '../widgets/profile_avatar.dart';
 import '../models/customer_models.dart';
 import '../providers/auth_providers.dart';
@@ -13,6 +16,8 @@ import '../data/session_actions.dart';
 import '../widgets/state_views.dart';
 import 'active_sessions_screen.dart';
 import 'my_complaints_screen.dart';
+import 'my_services_screen.dart' show compactSlot, formatVisitDay;
+import 'service_request_detail_screen.dart';
 import 'saved_products_screen.dart';
 import 'notification_preferences_screen.dart';
 import 'support_screen.dart';
@@ -49,7 +54,9 @@ class ProfileScreen extends ConsumerWidget {
               const Center(child: CircularProgressIndicator(color: _kGreen)),
           error: (err, _) => Center(
             child: AppErrorView(
-                error: err, onRetry: () => ref.invalidate(myProfileProvider)),
+              error: err,
+              onRetry: () => ref.invalidate(myProfileProvider),
+            ),
           ),
           data: (customer) => RefreshIndicator(
             color: _kGreen,
@@ -71,6 +78,7 @@ class ProfileScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      const _NextVisitCard(),
                       if (customer.email?.trim().isNotEmpty != true) ...[
                         _CompleteProfileCard(
                           onTap: () =>
@@ -82,7 +90,8 @@ class ProfileScreen extends ConsumerWidget {
                       Row(
                         children: [
                           const Expanded(
-                              child: _SectionLabel('Saved Addresses')),
+                            child: _SectionLabel('Saved Addresses'),
+                          ),
                           Material(
                             color: _kGreen.withValues(alpha: 0.1),
                             shape: const StadiumBorder(),
@@ -92,18 +101,26 @@ class ProfileScreen extends ConsumerWidget {
                                   _showAddressSheet(context, ref, customer.id),
                               child: const Padding(
                                 padding: EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 6),
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.add_rounded,
-                                        size: 16, color: _kGreen),
+                                    Icon(
+                                      Icons.add_rounded,
+                                      size: 16,
+                                      color: _kGreen,
+                                    ),
                                     SizedBox(width: 4),
-                                    Text('Add new',
-                                        style: TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: _kGreen)),
+                                    Text(
+                                      'Add new',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: _kGreen,
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -116,22 +133,33 @@ class ProfileScreen extends ConsumerWidget {
                         _Card(
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 22),
+                              horizontal: 16,
+                              vertical: 22,
+                            ),
                             child: Column(
                               children: [
-                                Icon(Icons.location_off_outlined,
-                                    size: 32,
-                                    color: _kMuted.withValues(alpha: 0.6)),
+                                Icon(
+                                  Icons.location_off_outlined,
+                                  size: 32,
+                                  color: _kMuted.withValues(alpha: 0.6),
+                                ),
                                 const SizedBox(height: 8),
-                                const Text('No saved addresses yet',
-                                    style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                        color: _kInk)),
+                                const Text(
+                                  'No saved addresses yet',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: _kInk,
+                                  ),
+                                ),
                                 const SizedBox(height: 2),
-                                const Text('Add one to book services faster.',
-                                    style: TextStyle(
-                                        fontSize: 12, color: _kMuted)),
+                                const Text(
+                                  'Add one to book services faster.',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: _kMuted,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -140,22 +168,32 @@ class ProfileScreen extends ConsumerWidget {
                         _Card(
                           child: Column(
                             children: [
-                              for (int i = 0;
-                                  i < customer.addresses.length;
-                                  i++) ...[
+                              for (
+                                int i = 0;
+                                i < customer.addresses.length;
+                                i++
+                              ) ...[
                                 if (i > 0) const _Hairline(indent: 64),
                                 _AddressRow(
                                   address: customer.addresses[i],
                                   onEdit: () => _showAddressSheet(
-                                      context, ref, customer.id,
-                                      existing: customer.addresses[i]),
+                                    context,
+                                    ref,
+                                    customer.id,
+                                    existing: customer.addresses[i],
+                                  ),
                                   onDelete: () => _confirmDeleteAddress(
-                                      context,
-                                      ref,
-                                      customer.id,
-                                      customer.addresses[i].id),
-                                  onMakeDefault: () => _makeDefault(context,
-                                      ref, customer, customer.addresses[i].id),
+                                    context,
+                                    ref,
+                                    customer.id,
+                                    customer.addresses[i].id,
+                                  ),
+                                  onMakeDefault: () => _makeDefault(
+                                    context,
+                                    ref,
+                                    customer,
+                                    customer.addresses[i].id,
+                                  ),
                                 ),
                               ],
                             ],
@@ -182,8 +220,10 @@ class ProfileScreen extends ConsumerWidget {
                               color: const Color(0xFFD97706),
                               label: 'Notification Preferences',
                               subtitle: 'WhatsApp, SMS and app alerts',
-                              onTap: () => _open(context,
-                                  const NotificationPreferencesScreen()),
+                              onTap: () => _open(
+                                context,
+                                const NotificationPreferencesScreen(),
+                              ),
                             ),
                             const _Hairline(indent: 64),
                             _MenuTile(
@@ -231,24 +271,33 @@ class ProfileScreen extends ConsumerWidget {
                         child: OutlinedButton.icon(
                           onPressed: () => _confirmLogout(context, ref),
                           icon: const Icon(Icons.logout_rounded, size: 18),
-                          label: const Text('Logout',
-                              style: TextStyle(
-                                  fontSize: 15, fontWeight: FontWeight.w700)),
+                          label: const Text(
+                            'Logout',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: const Color(0xFFDC2626),
                             backgroundColor: const Color(0xFFFEF2F2),
                             side: const BorderSide(color: Color(0xFFFECACA)),
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14)),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
                           ),
                         ),
                       ),
                       const SizedBox(height: 12),
                       const Center(
-                        child: Text('CityCalls built for brand services',
-                            style: TextStyle(
-                                fontSize: 11, color: Color(0xFF94A3B8))),
+                        child: Text(
+                          'CityCalls built for brand services',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFF94A3B8),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 32),
                     ],
@@ -262,19 +311,32 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _makeDefault(BuildContext context, WidgetRef ref,
-      Customer customer, String addressId) async {
-    final previous =
-        customer.addresses.where((a) => a.isDefault).firstOrNull?.id;
+  Future<void> _makeDefault(
+    BuildContext context,
+    WidgetRef ref,
+    Customer customer,
+    String addressId,
+  ) async {
+    final previous = customer.addresses
+        .where((a) => a.isDefault)
+        .firstOrNull
+        ?.id;
     try {
-      await ref.read(customerRepositoryProvider).setDefaultAddress(
-          customer.id, addressId,
-          previousDefaultId: previous);
+      await ref
+          .read(customerRepositoryProvider)
+          .setDefaultAddress(
+            customer.id,
+            addressId,
+            previousDefaultId: previous,
+          );
       ref.invalidate(myProfileProvider);
     } catch (_) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Could not set the default address. Try again.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not set the default address. Try again.'),
+        ),
+      );
     }
   }
 
@@ -292,8 +354,9 @@ class ProfileScreen extends ConsumerWidget {
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            style:
-                TextButton.styleFrom(foregroundColor: const Color(0xFFDC2626)),
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFDC2626),
+            ),
             child: const Text('Logout'),
           ),
         ],
@@ -303,8 +366,12 @@ class ProfileScreen extends ConsumerWidget {
     await signOut(context);
   }
 
-  void _showAddressSheet(BuildContext context, WidgetRef ref, String customerId,
-      {CustomerAddress? existing}) {
+  void _showAddressSheet(
+    BuildContext context,
+    WidgetRef ref,
+    String customerId, {
+    CustomerAddress? existing,
+  }) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -320,8 +387,12 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  void _confirmDeleteAddress(BuildContext context, WidgetRef ref,
-      String customerId, String addressId) {
+  void _confirmDeleteAddress(
+    BuildContext context,
+    WidgetRef ref,
+    String customerId,
+    String addressId,
+  ) {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -329,8 +400,9 @@ class ProfileScreen extends ConsumerWidget {
         content: const Text('Are you sure you want to delete this address?'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
           TextButton(
             onPressed: () async {
               await ref
@@ -345,16 +417,17 @@ class ProfileScreen extends ConsumerWidget {
       ),
     );
   }
-
 }
-
 
 class _AddressFormSheet extends ConsumerStatefulWidget {
   final String customerId;
   final CustomerAddress? existing;
   final VoidCallback onSaved;
-  const _AddressFormSheet(
-      {required this.customerId, this.existing, required this.onSaved});
+  const _AddressFormSheet({
+    required this.customerId,
+    this.existing,
+    required this.onSaved,
+  });
 
   @override
   ConsumerState<_AddressFormSheet> createState() => _AddressFormSheetState();
@@ -362,20 +435,27 @@ class _AddressFormSheet extends ConsumerStatefulWidget {
 
 class _AddressFormSheetState extends ConsumerState<_AddressFormSheet> {
   final _formKey = GlobalKey<FormState>();
-  late final _labelController =
-      TextEditingController(text: widget.existing?.label);
-  late final _line1Controller =
-      TextEditingController(text: widget.existing?.line1);
-  late final _line2Controller =
-      TextEditingController(text: widget.existing?.line2);
-  late final _landmarkController =
-      TextEditingController(text: widget.existing?.landmark);
-  late final _cityController =
-      TextEditingController(text: widget.existing?.city);
-  late final _stateController =
-      TextEditingController(text: widget.existing?.state);
-  late final _pinCodeController =
-      TextEditingController(text: widget.existing?.pinCode);
+  late final _labelController = TextEditingController(
+    text: widget.existing?.label,
+  );
+  late final _line1Controller = TextEditingController(
+    text: widget.existing?.line1,
+  );
+  late final _line2Controller = TextEditingController(
+    text: widget.existing?.line2,
+  );
+  late final _landmarkController = TextEditingController(
+    text: visibleLandmark(widget.existing?.landmark),
+  );
+  late final _cityController = TextEditingController(
+    text: widget.existing?.city,
+  );
+  late final _stateController = TextEditingController(
+    text: widget.existing?.state,
+  );
+  late final _pinCodeController = TextEditingController(
+    text: widget.existing?.pinCode,
+  );
   bool _saving = false;
   bool _lookingUpPin = false;
   String? _error;
@@ -482,10 +562,11 @@ class _AddressFormSheetState extends ConsumerState<_AddressFormSheet> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 20,
-          bottom: MediaQuery.of(context).viewInsets.bottom + 20),
+        left: 20,
+        right: 20,
+        top: 20,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
       child: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -493,32 +574,41 @@ class _AddressFormSheetState extends ConsumerState<_AddressFormSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(widget.existing != null ? 'Edit Address' : 'Add Address',
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(
+                widget.existing != null ? 'Edit Address' : 'Add Address',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
               const SizedBox(height: 16),
               TextFormField(
-                  controller: _labelController,
-                  decoration: const InputDecoration(
-                      labelText: 'Label (e.g. Home, Office)')),
+                controller: _labelController,
+                decoration: const InputDecoration(
+                  labelText: 'Label (e.g. Home, Office)',
+                ),
+              ),
               const SizedBox(height: 10),
               TextFormField(
                 controller: _line1Controller,
-                decoration:
-                    const InputDecoration(labelText: 'House / Flat / Street'),
+                decoration: const InputDecoration(
+                  labelText: 'House / Flat / Street',
+                ),
                 validator: (v) =>
                     (v == null || v.trim().isEmpty) ? 'Required' : null,
               ),
               const SizedBox(height: 10),
               TextFormField(
-                  controller: _line2Controller,
-                  decoration:
-                      const InputDecoration(labelText: 'Area (optional)')),
+                controller: _line2Controller,
+                decoration: const InputDecoration(labelText: 'Area (optional)'),
+              ),
               const SizedBox(height: 10),
               TextFormField(
-                  controller: _landmarkController,
-                  decoration:
-                      const InputDecoration(labelText: 'Landmark (optional)')),
+                controller: _landmarkController,
+                decoration: const InputDecoration(
+                  labelText: 'Landmark (optional)',
+                ),
+              ),
               const SizedBox(height: 10),
               TextFormField(
                 controller: _pinCodeController,
@@ -532,9 +622,10 @@ class _AddressFormSheetState extends ConsumerState<_AddressFormSheet> {
                       ? const Padding(
                           padding: EdgeInsets.all(14),
                           child: SizedBox(
-                              height: 16,
-                              width: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2)),
+                            height: 16,
+                            width: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
                         )
                       : null,
                 ),
@@ -579,21 +670,28 @@ class _AddressFormSheetState extends ConsumerState<_AddressFormSheet> {
               ),
               if (_error != null)
                 Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(_error!,
-                        style: const TextStyle(color: Colors.red))),
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _error!,
+                    style: const TextStyle(color: Colors.red),
+                  ),
+                ),
               const SizedBox(height: 16),
               FilledButton(
                 style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                    backgroundColor: const Color(0xFF16A34A)),
+                  minimumSize: const Size.fromHeight(48),
+                  backgroundColor: const Color(0xFF16A34A),
+                ),
                 onPressed: _saving ? null : _save,
                 child: _saving
                     ? const SizedBox(
                         height: 18,
                         width: 18,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white))
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
                     : const Text('Save Address'),
               ),
             ],
@@ -634,15 +732,16 @@ class _ProfileHeader extends StatelessWidget {
               width: double.infinity,
               // The card (~55 high) rises 25 into this area, so the bottom
               // padding must exceed that or it sits on top of the chips.
-              padding: EdgeInsets.fromLTRB(16, top + 8, 16, 54),
+              padding: EdgeInsets.fromLTRB(20, top + 8, 16, 52),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   colors: [_kDark, _kDark2],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius:
-                    BorderRadius.vertical(bottom: Radius.circular(28)),
+                borderRadius: BorderRadius.vertical(
+                  bottom: Radius.circular(28),
+                ),
               ),
               child: Column(
                 children: [
@@ -653,95 +752,127 @@ class _ProfileHeader extends StatelessWidget {
                         if (canGoBack)
                           IconButton(
                             onPressed: () => Navigator.of(context).pop(),
-                            icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                                color: Colors.white, size: 18),
+                            icon: const Icon(
+                              Icons.arrow_back_ios_new_rounded,
+                              color: Colors.white,
+                              size: 18,
+                            ),
                             style: IconButton.styleFrom(
-                                backgroundColor:
-                                    Colors.white.withValues(alpha: 0.08)),
-                          )
-                        else
-                          const SizedBox(width: 48),
+                              backgroundColor: Colors.white.withValues(
+                                alpha: 0.08,
+                              ),
+                            ),
+                          ),
+                        if (canGoBack) const SizedBox(width: 8),
                         const Expanded(
-                          child: Text('My Profile',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white)),
+                          child: Text(
+                            'My Profile',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
                         ),
                         IconButton(
                           onPressed: onEdit,
                           tooltip: 'Edit profile',
-                          icon: const Icon(Icons.edit_outlined,
-                              color: Colors.white, size: 19),
-                          style: IconButton.styleFrom(
-                              backgroundColor:
-                                  Colors.white.withValues(alpha: 0.08)),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  GestureDetector(
-                    onTap: onEdit,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(
-                              colors: [_kLime, _kGreen],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
+                          icon: const Icon(
+                            Icons.edit_outlined,
+                            color: Colors.white,
+                            size: 19,
                           ),
-                          child: const ProfileAvatar(
-                              size: 92, borderWidth: 3, borderColor: _kDark),
-                        ),
-                        Positioned(
-                          right: 0,
-                          bottom: 2,
-                          child: Container(
-                            padding: const EdgeInsets.all(7),
-                            decoration: BoxDecoration(
-                              color: _kGreen,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: _kDark, width: 2),
+                          style: IconButton.styleFrom(
+                            backgroundColor: Colors.white.withValues(
+                              alpha: 0.08,
                             ),
-                            child: const Icon(Icons.camera_alt_rounded,
-                                size: 14, color: Colors.white),
                           ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Text(
-                    customer.name.isNotEmpty ? customer.name : 'Guest User',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 8,
-                    runSpacing: 8,
+                  Row(
                     children: [
-                      if (mobile != null && mobile.isNotEmpty)
-                        _InfoChip(
-                            icon: Icons.phone_rounded, text: '+91 $mobile'),
-                      if (email != null && email.isNotEmpty)
-                        _InfoChip(
-                            icon: Icons.alternate_email_rounded, text: email),
-                      const _InfoChip(
-                          icon: Icons.verified_user_rounded, text: 'Verified'),
+                      GestureDetector(
+                        onTap: onEdit,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(2.5),
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: LinearGradient(
+                                  colors: [_kLime, _kGreen],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                              ),
+                              child: const ProfileAvatar(
+                                size: 74,
+                                borderWidth: 3,
+                                borderColor: _kDark,
+                              ),
+                            ),
+                            Positioned(
+                              right: -2,
+                              bottom: 0,
+                              child: Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: _kGreen,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: _kDark, width: 2),
+                                ),
+                                child: const Icon(
+                                  Icons.camera_alt_rounded,
+                                  size: 12,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              customer.name.isNotEmpty
+                                  ? customer.name
+                                  : 'Guest User',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 21,
+                                height: 1.15,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            if (mobile != null && mobile.isNotEmpty)
+                              _HeaderLine(
+                                icon: Icons.phone_rounded,
+                                text: '+91 $mobile',
+                              ),
+                            if (email != null && email.isNotEmpty)
+                              _HeaderLine(
+                                icon: Icons.alternate_email_rounded,
+                                text: email,
+                              ),
+                            const SizedBox(height: 8),
+                            const _InfoChip(
+                              icon: Icons.verified_user_rounded,
+                              text: 'Verified customer',
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -770,13 +901,16 @@ class _StatsCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bookings = ref.watch(myServiceRequestsProvider).valueOrNull?.length;
     final appliances = ref.watch(customerProductsProvider).valueOrNull?.length;
-    final addresses =
-        ref.watch(myProfileProvider).valueOrNull?.addresses.length;
+    final addresses = ref
+        .watch(myProfileProvider)
+        .valueOrNull
+        ?.addresses
+        .length;
 
     String show(int? n) => n == null ? '\u2013' : '$n';
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
@@ -789,26 +923,40 @@ class _StatsCard extends ConsumerWidget {
           ),
         ],
       ),
-      child: Row(
-        children: [
-          _StatCell(
+      // Transparent Material so the cells' tap ripple shows on the card.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Row(
+          children: [
+            _StatCell(
               icon: Icons.event_available_rounded,
               color: _kGreen,
               value: show(bookings),
-              label: 'Bookings'),
-          const _StatDivider(),
-          _StatCell(
+              label: 'Bookings',
+              onTap: () {
+                Navigator.of(context).popUntil((r) => r.isFirst);
+                pendingShellTab.value = ShellTab.bookings;
+              },
+            ),
+            const _StatDivider(),
+            _StatCell(
               icon: Icons.kitchen_rounded,
               color: const Color(0xFF2563EB),
               value: show(appliances),
-              label: 'Appliances'),
-          const _StatDivider(),
-          _StatCell(
+              label: 'Appliances',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const SavedProductsScreen()),
+              ),
+            ),
+            const _StatDivider(),
+            _StatCell(
               icon: Icons.location_on_rounded,
               color: const Color(0xFFD97706),
               value: show(addresses),
-              label: 'Addresses'),
-        ],
+              label: 'Addresses',
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -819,11 +967,13 @@ class _StatCell extends StatelessWidget {
   final Color color;
   final String value;
   final String label;
+  final VoidCallback? onTap;
   const _StatCell({
     required this.icon,
     required this.color,
     required this.value,
     required this.label,
+    this.onTap,
   });
 
   @override
@@ -831,6 +981,11 @@ class _StatCell extends StatelessWidget {
   // about 55 high; FittedBox shrinks it rather than overflowing on narrow
   // phones or large font settings.
   Widget build(BuildContext context) => Expanded(
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(
@@ -849,20 +1004,27 @@ class _StatCell extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(value,
-                      style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: _kInk,
-                          height: 1.1)),
-                  Text(label,
-                      style: const TextStyle(fontSize: 11, color: _kMuted)),
+                  Text(
+                    value,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: _kInk,
+                      height: 1.1,
+                    ),
+                  ),
+                  Text(
+                    label,
+                    style: const TextStyle(fontSize: 11, color: _kMuted),
+                  ),
                 ],
               ),
             ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _StatDivider extends StatelessWidget {
@@ -871,6 +1033,123 @@ class _StatDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Container(width: 1, height: 30, color: const Color(0xFFF1F5F9));
+}
+
+// The soonest upcoming visit, so the customer sees what's next without
+// opening Bookings. Hidden when nothing is scheduled.
+class _NextVisitCard extends ConsumerWidget {
+  const _NextVisitCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final items = ref.watch(myServiceRequestsProvider).valueOrNull;
+    if (items == null) return const SizedBox.shrink();
+    final today = DateTime.now();
+    final start = DateTime(today.year, today.month, today.day);
+    ServiceRequestSummary? next;
+    DateTime? nextAt;
+    for (final r in items) {
+      if (!r.isActive) continue;
+      final at = DateTime.tryParse(r.scheduledDate ?? '')?.toLocal();
+      if (at == null || at.isBefore(start)) continue;
+      if (nextAt == null || at.isBefore(nextAt)) {
+        next = r;
+        nextAt = at;
+      }
+    }
+    final r = next;
+    if (r == null) return const SizedBox.shrink();
+    final slot = r.scheduledSlot;
+    final when = [
+      formatVisitDay(r.scheduledDate),
+      if (slot != null) compactSlot(slot),
+    ].whereType<String>().join(' · ');
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 22),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => ServiceRequestDetailScreen(requestId: r.id),
+            ),
+          ),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFBBF7D0)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDCFCE7),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: const Icon(
+                    Icons.event_available_rounded,
+                    color: _kGreen,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'NEXT VISIT',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                          color: _kGreen,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        r.serviceName ?? 'Service visit',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                          color: _kInk,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        r.expertName == null ? when : '$when · ${r.expertName}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, color: _kMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                const Text(
+                  'Track',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: _kGreen,
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: _kGreen),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 // Shown only while the email is missing - a real next step, not a banner
@@ -901,23 +1180,34 @@ class _CompleteProfileCard extends StatelessWidget {
                   color: _kGreen.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.mark_email_unread_outlined,
-                    color: _kGreen, size: 22),
+                child: const Icon(
+                  Icons.mark_email_unread_outlined,
+                  color: _kGreen,
+                  size: 22,
+                ),
               ),
               const SizedBox(width: 12),
               const Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Complete your profile',
-                        style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF14532D))),
+                    Text(
+                      'Complete your profile',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF14532D),
+                      ),
+                    ),
                     SizedBox(height: 2),
-                    Text('Add your email to get receipts and booking updates.',
-                        style: TextStyle(
-                            fontSize: 12, color: Color(0xFF166534), height: 1.3)),
+                    Text(
+                      'Add your email to get receipts and booking updates.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF166534),
+                        height: 1.3,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -952,16 +1242,49 @@ class _InfoChip extends StatelessWidget {
           const SizedBox(width: 6),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 220),
-            child: Text(text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 12, color: Colors.white.withValues(alpha: 0.85))),
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.white.withValues(alpha: 0.85),
+              ),
+            ),
           ),
         ],
       ),
     );
   }
+}
+
+class _HeaderLine extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  const _HeaderLine({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 2),
+    child: Row(
+      children: [
+        Icon(icon, size: 13, color: _kLime),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: Colors.white.withValues(alpha: 0.8),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _SectionLabel extends StatelessWidget {
@@ -970,17 +1293,17 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(left: 4),
-        child: Text(
-          text.toUpperCase(),
-          style: const TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.8,
-            color: Color(0xFF94A3B8),
-          ),
-        ),
-      );
+    padding: const EdgeInsets.only(left: 4),
+    child: Text(
+      text.toUpperCase(),
+      style: const TextStyle(
+        fontSize: 11.5,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.8,
+        color: Color(0xFF94A3B8),
+      ),
+    ),
+  );
 }
 
 // White rounded card that groups rows.
@@ -990,15 +1313,15 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: child,
-      );
+    width: double.infinity,
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: const Color(0xFFE2E8F0)),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: child,
+  );
 }
 
 class _Hairline extends StatelessWidget {
@@ -1007,7 +1330,11 @@ class _Hairline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Divider(
-      height: 1, thickness: 1, indent: indent, color: const Color(0xFFF1F5F9));
+    height: 1,
+    thickness: 1,
+    indent: indent,
+    color: const Color(0xFFF1F5F9),
+  );
 }
 
 class _IconTile extends StatelessWidget {
@@ -1017,14 +1344,14 @@ class _IconTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(icon, color: color, size: 20),
-      );
+    width: 40,
+    height: 40,
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.1),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Icon(icon, color: color, size: 20),
+  );
 }
 
 class _AddressRow extends StatelessWidget {
@@ -1046,12 +1373,12 @@ class _AddressRow extends StatelessWidget {
     final (IconData icon, Color color) = lower == 'home'
         ? (Icons.home_rounded, _kGreen)
         : lower == 'office' || lower == 'work'
-            ? (Icons.business_rounded, const Color(0xFF4338CA))
-            : (Icons.location_on_rounded, const Color(0xFFD97706));
+        ? (Icons.business_rounded, const Color(0xFF4338CA))
+        : (Icons.location_on_rounded, const Color(0xFFD97706));
     final details = [
       address.line1,
       address.line2,
-      address.landmark,
+      visibleLandmark(address.landmark),
       address.city,
       address.state,
       address.pinCode,
@@ -1076,39 +1403,53 @@ class _AddressRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                            color: _kInk),
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: _kInk,
+                        ),
                       ),
                     ),
                     if (address.isDefault) ...[
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 2),
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: _kGreen.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: const Text('Default',
-                            style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: _kGreen)),
+                        child: const Text(
+                          'Default',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: _kGreen,
+                          ),
+                        ),
                       ),
                     ],
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text(details,
-                    style: const TextStyle(
-                        fontSize: 12.5, height: 1.35, color: _kMuted)),
+                Text(
+                  details,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    height: 1.35,
+                    color: _kMuted,
+                  ),
+                ),
               ],
             ),
           ),
           PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert_rounded,
-                size: 20, color: Color(0xFF94A3B8)),
+            icon: const Icon(
+              Icons.more_vert_rounded,
+              size: 20,
+              color: Color(0xFF94A3B8),
+            ),
             onSelected: (value) {
               if (value == 'edit') onEdit();
               if (value == 'default') onMakeDefault();
@@ -1118,7 +1459,9 @@ class _AddressRow extends StatelessWidget {
               const PopupMenuItem(value: 'edit', child: Text('Edit')),
               if (!address.isDefault)
                 const PopupMenuItem(
-                    value: 'default', child: Text('Set as default')),
+                  value: 'default',
+                  child: Text('Set as default'),
+                ),
               const PopupMenuItem(
                 value: 'delete',
                 child: Text('Delete', style: TextStyle(color: Colors.red)),
@@ -1159,23 +1502,30 @@ class _MenuTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label,
-                      style: const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w600,
-                          color: _kInk)),
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: _kInk,
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text(subtitle,
-                      style: const TextStyle(fontSize: 11.5, color: _kMuted)),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(fontSize: 11.5, color: _kMuted),
+                  ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded,
-                color: Color(0xFFCBD5E1), size: 22),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: Color(0xFFCBD5E1),
+              size: 22,
+            ),
           ],
         ),
       ),
     );
   }
 }
-

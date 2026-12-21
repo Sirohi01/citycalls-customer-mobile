@@ -1,4 +1,5 @@
 import '../models/catalog_models.dart';
+import '../storefront/store_defaults.dart' show StoreBrands;
 
 final _wordBoundary = RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true);
 final _camelCaseBoundary = RegExp(r'([a-z])([A-Z])');
@@ -85,7 +86,11 @@ class CatalogSearch {
   }
 
   int _masterScore(ServiceCategory entry) {
-    final labelWords = _words(entry.label);
+    // Brand categories answer to their brand too ("clappro" finds Help Now).
+    final brand = StoreBrands.brandFor(entry.label);
+    final labelWords = _words(
+      brand == null ? entry.label : '${StoreBrands.label(brand)} ${entry.label}',
+    );
     final label = _phraseScore(labelWords);
     if (label == 0 &&
         _terms.length == 1 &&

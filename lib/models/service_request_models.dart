@@ -79,6 +79,29 @@ class ServiceRequestSummary {
   final String createdAt;
   final String? serviceName;
 
+  /// The visit the customer picked while booking.
+  final String? scheduledDate;
+  final String? scheduledSlot;
+
+  /// House / area and city, e.g. "B-204, Sector 62, Noida".
+  final String? addressLine;
+
+  /// The technician or partner on the job (branch / team routing is not
+  /// shown — the customer only cares once a person is assigned).
+  final String? expertName;
+
+  /// What the customer agreed to pay at booking (`bookingPrice.total`), and
+  /// whether that is a fixed total or a visiting charge with parts on top.
+  final num? priceTotal;
+  final String? priceMode;
+  final String? optionLabel;
+  final num? hours;
+  final num? helpers;
+
+  /// 'ONLINE' or 'AFTER_SERVICE'.
+  final String? paymentMode;
+  final num? prepaidAmount;
+
   ServiceRequestSummary({
     required this.id,
     required this.number,
@@ -86,11 +109,63 @@ class ServiceRequestSummary {
     required this.priority,
     required this.createdAt,
     this.serviceName,
+    this.scheduledDate,
+    this.scheduledSlot,
+    this.addressLine,
+    this.expertName,
+    this.priceTotal,
+    this.priceMode,
+    this.optionLabel,
+    this.hours,
+    this.helpers,
+    this.paymentMode,
+    this.prepaidAmount,
   });
 
   bool get isActive => status != 'CLOSED' && status != 'CANCELLED';
 
+  bool get isPaidOnline => (prepaidAmount ?? 0) > 0;
+
+  /// Appliance repairs book a visiting charge; parts are quoted later.
+  bool get isEstimate => priceMode == 'ESTIMATE';
+
+  /// "4 hrs · 2 helpers" for hourly help, else the picked option.
+  String? get priceNote {
+    if (priceMode == 'HOURLY' && (hours ?? 0) > 0) {
+      final h = hours!;
+      final n = helpers ?? 1;
+      final hrs = h == h.roundToDouble() ? h.toInt().toString() : '$h';
+      return '$hrs hr${h == 1 ? '' : 's'} · $n helper${n == 1 ? '' : 's'}';
+    }
+    final o = optionLabel?.trim();
+    return o == null || o.isEmpty ? null : o;
+  }
+
   factory ServiceRequestSummary.fromJson(Map<String, dynamic> json) {
+    final address = json['addressSnapshot'];
+    String? addressLine;
+    if (address is Map) {
+      final parts = <String>[];
+      for (final key in const ['line1', 'line2', 'city']) {
+        final v = address[key];
+        if (v is String && v.trim().isNotEmpty && !parts.contains(v.trim())) {
+          parts.add(v.trim());
+        }
+      }
+      if (parts.isNotEmpty) addressLine = parts.join(', ');
+    }
+    final assignee = json['assignee'];
+    String? expertName;
+    if (assignee is Map &&
+        const {'EMPLOYEE', 'VENDOR', 'OUTSOURCED_PARTNER'}
+            .contains(assignee['type'])) {
+      final name = assignee['name'];
+      if (name is String && name.trim().isNotEmpty) expertName = name.trim();
+    }
+    final price = json['bookingPrice'];
+    final option = price is Map ? price['option'] : null;
+    final prepayment = json['prepayment'];
+    final slot = json['scheduledSlot'];
     return ServiceRequestSummary(
       id: json['_id'] as String,
       number: json['number'] as String,
@@ -99,6 +174,17 @@ class ServiceRequestSummary {
       createdAt: json['createdAt'] as String,
       serviceName:
           (json['service'] as Map<String, dynamic>?)?['name'] as String?,
+      scheduledDate: json['scheduledDate'] as String?,
+      scheduledSlot: slot is String && slot.trim().isNotEmpty ? slot : null,
+      addressLine: addressLine,
+      expertName: expertName,
+      priceTotal: price is Map ? price['total'] as num? : null,
+      priceMode: price is Map ? price['mode'] as String? : null,
+      optionLabel: option is Map ? option['label'] as String? : null,
+      hours: price is Map ? price['hours'] as num? : null,
+      helpers: price is Map ? price['helpers'] as num? : null,
+      paymentMode: json['paymentMode'] as String?,
+      prepaidAmount: prepayment is Map ? prepayment['amount'] as num? : null,
     );
   }
 }

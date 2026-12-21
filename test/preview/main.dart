@@ -11,6 +11,9 @@
 //     /?tab=clappro   /?tab=higlow   /?tab=cat:c-ac
 //     /?screen=detail&id=s15        (service page; s15 has BHK prices)
 //     /?screen=review&kind=fixed    (review & pay: fixed | appliance | hourly)
+//     /?screen=tab&index=1          (shell tab: 1 bookings, 2 categories,
+//                                    3 profile; add &cats=live for the five
+//                                    categories api.citycalls.in has)
 //
 // Not shipped: it lives under test/ and only this web build uses it.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,7 +24,12 @@ import 'package:citycalls_customer/data/booking_repository.dart';
 import 'package:citycalls_customer/data/catalog_repository.dart';
 import 'package:citycalls_customer/models/booking_models.dart';
 import 'package:citycalls_customer/providers/booking_providers.dart';
+import 'package:citycalls_customer/models/service_request_models.dart';
+import 'package:citycalls_customer/providers/service_request_providers.dart';
 import 'package:citycalls_customer/screens/booking/booking_review_screen.dart';
+import 'package:citycalls_customer/screens/my_services_screen.dart';
+import 'package:citycalls_customer/screens/profile_screen.dart';
+import 'package:citycalls_customer/screens/service_browse_screen.dart';
 import 'package:citycalls_customer/screens/service_detail_screen.dart';
 import 'package:citycalls_customer/models/catalog_models.dart';
 import 'package:citycalls_customer/models/customer_models.dart';
@@ -59,7 +67,109 @@ final _categories = [
   _cat('c-pest', 'Pest Control'),
   _cat('c-paint', 'Painting'),
   _cat('c-help', 'Help Now'),
-  _cat('c-salon', 'Beauty & Salon'),
+  _cat('c-salon', 'Beauty Saloon'),
+];
+
+// The live catalog's five flat categories (api.citycalls.in).
+final _liveCategories = [
+  _cat('c-app', 'Home Appliances'),
+  _cat('c-clean', 'Home Cleaning'),
+  _cat('c-pest', 'Pest Control'),
+  _cat('c-salon', 'Beauty Saloon'),
+  _cat('c-help', 'Help Now'),
+];
+
+String _inDays(int days) => DateTime.now()
+    .add(Duration(days: days))
+    .toUtc()
+    .toIso8601String();
+
+final _bookings = [
+  {
+    '_id': 'r1',
+    'number': 'SR-24117',
+    'status': 'APPOINTMENT_SCHEDULED',
+    'priority': 'NORMAL',
+    'createdAt': _inDays(-1),
+    'service': {'name': 'Deep Home Cleaning'},
+    'scheduledDate': _inDays(1),
+    'scheduledSlot': '10:00 AM - 12:00 PM',
+    'addressSnapshot': {
+      'line1': 'Block L, 3rd floor, No. 309',
+      'line2': 'Sector 45',
+      'city': 'Gurugram',
+    },
+    'assignee': {'type': 'EMPLOYEE', 'name': 'Ramesh Kumar'},
+    'bookingPrice': {
+      'mode': 'FIXED',
+      'total': 3499,
+      'option': {'label': '2 BHK'},
+    },
+    'paymentMode': 'ONLINE',
+    'prepayment': {'amount': 3499, 'paidAt': _inDays(-1)},
+  },
+  {
+    '_id': 'r2',
+    'number': 'SR-24109',
+    'status': 'ESTIMATE_SHARED',
+    'priority': 'URGENT',
+    'createdAt': _inDays(-2),
+    'service': {'name': 'Split AC Repair'},
+    'scheduledDate': _inDays(0),
+    'scheduledSlot': '04:00 PM - 06:00 PM',
+    'addressSnapshot': {
+      'line1': 'Tower 4, Flat 1102',
+      'line2': 'DLF Phase 3',
+      'city': 'Gurugram',
+    },
+    'assignee': {'type': 'VENDOR', 'name': 'CoolFix Services'},
+    'bookingPrice': {'mode': 'ESTIMATE', 'total': 299},
+    'paymentMode': 'AFTER_SERVICE',
+  },
+  {
+    '_id': 'r3',
+    'number': 'SR-24121',
+    'status': 'NEW',
+    'priority': 'NORMAL',
+    'createdAt': _inDays(0),
+    'service': {'name': 'Helper by the hour'},
+    'scheduledDate': _inDays(3),
+    'scheduledSlot': '09:00 AM - 11:00 AM',
+    'addressSnapshot': {
+      'line1': 'House 88',
+      'line2': 'Sushant Lok 1',
+      'city': 'Gurugram',
+    },
+    'assignee': {'type': 'BRANCH', 'name': 'Gurugram'},
+    'bookingPrice': {'mode': 'HOURLY', 'total': 796, 'hours': 4, 'helpers': 1},
+    'paymentMode': 'AFTER_SERVICE',
+  },
+  {
+    '_id': 'r4',
+    'number': 'SR-23980',
+    'status': 'CLOSED',
+    'priority': 'NORMAL',
+    'createdAt': _inDays(-20),
+    'service': {'name': 'Haircut for Men'},
+    'scheduledDate': _inDays(-19),
+    'scheduledSlot': '06:00 PM - 08:00 PM',
+    'addressSnapshot': {'line1': 'Block L, 309', 'city': 'Gurugram'},
+    'assignee': {'type': 'EMPLOYEE', 'name': 'Sana Ali'},
+    'bookingPrice': {'mode': 'FIXED', 'total': 349},
+    'paymentMode': 'AFTER_SERVICE',
+  },
+  {
+    '_id': 'r5',
+    'number': 'SR-23911',
+    'status': 'CANCELLED',
+    'priority': 'NORMAL',
+    'createdAt': _inDays(-34),
+    'service': {'name': 'Cockroach Control'},
+    'scheduledDate': _inDays(-33),
+    'scheduledSlot': '12:00 PM - 02:00 PM',
+    'addressSnapshot': {'line1': 'Block L, 309', 'city': 'Gurugram'},
+    'bookingPrice': {'mode': 'FIXED', 'total': 999},
+  },
 ];
 
 Service _svc(
@@ -274,7 +384,17 @@ void main() {
     overrides: [
       catalogRepositoryProvider.overrideWithValue(_PreviewCatalog()),
       bookingRepositoryProvider.overrideWithValue(_PreviewBooking()),
-      allServiceCategoriesProvider.overrideWith((ref) async => _categories),
+      allServiceCategoriesProvider.overrideWith((ref) async =>
+          _q('cats') == 'live' ? _liveCategories : _categories),
+      myServiceRequestsProvider.overrideWith((ref) async => [
+            for (final b in _bookings) ServiceRequestSummary.fromJson(b),
+          ]),
+      customerProductsProvider.overrideWith((ref) async => [
+            CustomerProductSummary(
+                id: 'p1', brandLabel: 'LG', productTypeLabel: 'Split AC'),
+            CustomerProductSummary(
+                id: 'p2', brandLabel: 'Samsung', productTypeLabel: 'Refrigerator'),
+          ]),
       homeServicePreviewProvider.overrideWith(
           (ref, id) async => _services[id] ?? const <Service>[]),
       browseServicesProvider.overrideWith(
@@ -310,6 +430,18 @@ void main() {
                 state: 'Haryana',
                 pinCode: '122001',
                 isDefault: true,
+              ),
+              // Saved by an older build: the map pin sits in the landmark.
+              CustomerAddress(
+                id: 'a2',
+                label: 'Office',
+                line1: 'Tower B, 7th floor',
+                line2: 'Cyber City',
+                landmark: 'Map: 28.49520, 77.08950',
+                city: 'Gurugram',
+                state: 'Haryana',
+                pinCode: '122002',
+                isDefault: false,
               ),
             ],
             consent: const {},
@@ -360,6 +492,7 @@ class _PreviewShell extends StatelessWidget {
           child: switch (_q('screen')) {
             'detail' => ServiceDetailScreen(serviceId: _q('id') ?? 's15'),
             'review' => BookingReviewScreen(draft: _reviewDraft(_q('kind') ?? 'fixed')),
+            'tab' => _TabPreview(index: int.tryParse(_q('index') ?? '') ?? 1),
             _ => Scaffold(
                 body: const StorefrontScreen(),
                 bottomNavigationBar:
@@ -370,4 +503,20 @@ class _PreviewShell extends StatelessWidget {
       ),
     );
   }
+}
+
+class _TabPreview extends StatelessWidget {
+  final int index;
+  const _TabPreview({required this.index});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: switch (index) {
+          1 => const MyServicesScreen(),
+          2 => const ServiceBrowseScreen(title: 'All Categories'),
+          3 => const ProfileScreen(),
+          _ => const StorefrontScreen(),
+        },
+        bottomNavigationBar: StoreNavBar(currentIndex: index, onSelect: (_) {}),
+      );
 }
