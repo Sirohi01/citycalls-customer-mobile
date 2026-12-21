@@ -401,8 +401,10 @@ class _FestivePainter extends CustomPainter {
   void _paintCrescent(Canvas canvas, Size size, double t) {
     // Top row, just left of the header's bell and profile buttons.
     final r = math.min(11.0, size.height * 0.16);
-    final c = Offset(math.max(size.width * 0.55, size.width - 126),
-        math.min(size.height * 0.3, 21));
+    final c = Offset(
+      math.max(size.width * 0.55, size.width - 126),
+      math.min(size.height * 0.3, 21),
+    );
     final pulse = (math.sin(t * math.pi * 4) + 1) / 2;
     canvas.drawCircle(
       c,
@@ -593,19 +595,20 @@ class _FestivePainter extends CustomPainter {
 
   // Little hearts rising and fading — Rakhi, Valentine's.
   void _paintHearts(Canvas canvas, Size size, double t) {
+    // Light tints so they read on pink, red and dark headers alike.
     const colors = [
-      Color(0xFFFF4081),
+      Color(0xFFFFFFFF),
+      Color(0xFFFFCDD2),
+      Color(0xFFFFE082),
       Color(0xFFFF8A80),
       Color(0xFFFFFFFF),
-      Color(0xFFFFD54F),
-      Color(0xFFF50057),
     ];
     final paint = Paint();
     for (final p in _hearts.take(_count(_hearts.length))) {
       final rise = _frac(p.y + t * (1 + p.colorIndex % 2));
       final y = (1 - rise) * (size.height + 20) - 10;
       final x = p.x * size.width + math.sin(t * math.pi * 6 + p.phase) * 10;
-      final r = 3 + p.size * 4;
+      final r = 4.5 + p.size * 4.5;
       paint.color = colors[p.colorIndex].withValues(
         alpha: (0.25 + 0.65 * (1 - rise)).clamp(0.0, 1.0),
       );
