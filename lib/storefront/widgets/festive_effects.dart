@@ -399,8 +399,10 @@ class _FestivePainter extends CustomPainter {
 
   // A glowing crescent moon with one small star — Eid.
   void _paintCrescent(Canvas canvas, Size size, double t) {
-    final r = math.min(14.0, size.height * 0.16);
-    final c = Offset(size.width * 0.84, math.min(size.height * 0.3, 64));
+    // Top row, just left of the header's bell and profile buttons.
+    final r = math.min(11.0, size.height * 0.16);
+    final c = Offset(math.max(size.width * 0.55, size.width - 126),
+        math.min(size.height * 0.3, 21));
     final pulse = (math.sin(t * math.pi * 4) + 1) / 2;
     canvas.drawCircle(
       c,

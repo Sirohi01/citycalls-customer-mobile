@@ -5,7 +5,9 @@
 //   serve build/preview and open e.g.
 //     /?tab=all                     (theme from today's date)
 //     /?tab=all&theme=christmas     (force a festival: christmas, newyear,
-//                                    republicday, independenceday, diwali, holi)
+//                                    sankranti, republicday, holi, eid,
+//                                    independenceday, rakhi, janmashtami,
+//                                    ganesh, onam, navratri, diwali)
 //     /?tab=clappro   /?tab=higlow   /?tab=cat:c-ac
 //     /?screen=detail&id=s15        (service page; s15 has BHK prices)
 //     /?screen=review&kind=fixed    (review & pay: fixed | appliance | hourly)
