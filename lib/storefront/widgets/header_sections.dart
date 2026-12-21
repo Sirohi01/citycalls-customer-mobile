@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -553,10 +555,11 @@ class StoreOfferTiles extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
       child: LayoutBuilder(
         builder: (context, c) {
-          const gap = 9.0;
+          const gap = 10.0;
           final tall = (c.maxWidth - gap * 2) * 0.34;
           final small = (c.maxWidth - tall - gap * 2) / 2;
-          final smallH = small * 1.02;
+          // Room for title + price on top and the photo below them.
+          final smallH = math.max(small * 1.22, 132.0);
           final rest = items.skip(1).take(4).toList();
           return SizedBox(
             height: smallH * 2 + gap,
@@ -625,202 +628,164 @@ class _OfferTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = StoreThemeScope.of(context);
     final badge = _badge(ref);
-    final light = theme.surface.computeLuminance() > 0.5;
-    final ink = light ? const Color(0xFF111827) : theme.onSurface;
-    final title = item.title ?? '';
+    // Flat card a shade off the header colour: blends in, no shadow.
+    final base = theme.header.last;
+    final card = Color.alphaBlend(theme.onHeader.withValues(alpha: 0.07), base);
+    final light = card.computeLuminance() > 0.5;
+    final ink = light ? const Color(0xFF111827) : theme.onHeader;
+    final muted = ink.withValues(alpha: 0.65);
+    final title = (item.title ?? '').replaceAll('\n', tall ? '\n' : ' ');
+    final isPrice = _isPrice(item.eyebrow, item.badge);
+    final price = isPrice ? badge : null;
+    final tag = isPrice ? null : item.eyebrow;
+
+    Widget fadedImage({
+      required double fadeTo,
+      BoxFit fit = BoxFit.cover,
+      Alignment alignment = Alignment.centerRight,
+    }) => ShaderMask(
+      shaderCallback: (r) => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: const [Colors.transparent, Colors.black],
+        stops: [0, fadeTo],
+      ).createShader(r),
+      blendMode: BlendMode.dstIn,
+      child: StoreImage(item.image, fit: fit, alignment: alignment),
+    );
 
     return Material(
-      color: theme.surface,
+      color: card,
+      elevation: 0,
       borderRadius: BorderRadius.circular(14),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => runStoreAction(context, ref, item.action),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              top: tall ? null : 52,
-              child: tall
-                  ? const SizedBox.shrink()
-                  : ShaderMask(
-                      shaderCallback: (r) => const LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Colors.transparent, Colors.black],
-                        stops: [0, 0.35],
-                      ).createShader(r),
-                      blendMode: BlendMode.dstIn,
-                      child: StoreImage(
-                        item.image,
-                        alignment: Alignment.centerRight,
-                        cacheWidth: 400,
-                      ),
-                    ),
-            ),
-            if (tall)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: 150,
-                child: ShaderMask(
-                  shaderCallback: (r) => const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.transparent, Colors.black],
-                    stops: [0, 0.3],
-                  ).createShader(r),
-                  blendMode: BlendMode.dstIn,
-                  child: StoreImage(
-                    item.image,
-                    fit: BoxFit.contain,
-                    alignment: Alignment.bottomCenter,
-                    cacheWidth: 400,
-                  ),
-                ),
-              ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                tall ? 10 : 6,
-                tall ? 12 : 0,
-                tall ? 10 : 6,
-                8,
-              ),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            // Text block on top, then a clear gap, then the photo (a column,
+            // so a two-line title pushes the photo down instead of under it).
+            final text = Padding(
+              padding: EdgeInsets.fromLTRB(10, tall ? 12 : 9, 8, 0),
               child: Column(
-                crossAxisAlignment: tall
-                    ? CrossAxisAlignment.start
-                    : CrossAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (!tall && (item.eyebrow != null || badge != null))
-                    _TilePill(
-                      eyebrow: item.eyebrow,
-                      badge: badge,
-                      theme: theme,
+                  Text(
+                    title,
+                    maxLines: tall ? 3 : 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: tall && theme.festive ? 'serif' : null,
+                      fontSize: tall ? 17 : 12.5,
+                      height: 1.15,
+                      fontWeight: FontWeight.w800,
+                      color: ink,
                     ),
-                  if (tall) ...[
+                  ),
+                  if (tall && item.subtitle != null) ...[
+                    const SizedBox(height: 4),
                     Text(
-                      title,
+                      item.subtitle!,
                       style: TextStyle(
-                        fontFamily: theme.festive ? 'serif' : null,
-                        fontSize: 17,
-                        height: 1.15,
-                        fontWeight: FontWeight.w800,
-                        color: ink,
-                      ),
-                    ),
-                    if (item.subtitle != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        item.subtitle!,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          height: 1.25,
-                          fontWeight: FontWeight.w700,
-                          color: light ? const Color(0xFF6B4E00) : theme.accent,
-                        ),
-                      ),
-                    ],
-                    if (item.eyebrow != null) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: theme.tag,
-                          borderRadius: BorderRadius.circular(5),
-                        ),
-                        child: Text(
-                          item.eyebrow!,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: theme.onTag,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ] else ...[
-                    const SizedBox(height: 5),
-                    Text(
-                      title,
-                      maxLines: 2,
-                      textAlign: TextAlign.center,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        height: 1.15,
-                        fontWeight: FontWeight.w700,
-                        color: ink,
+                        fontSize: 11.5,
+                        height: 1.25,
+                        fontWeight: FontWeight.w600,
+                        color: muted,
                       ),
                     ),
                   ],
+                  SizedBox(height: tall ? 8 : 5),
+                  if (price != null)
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'From ',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: muted,
+                            ),
+                          ),
+                          TextSpan(
+                            text: price,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w900,
+                              color: light
+                                  ? const Color(0xFF15803D)
+                                  : theme.accent,
+                            ),
+                          ),
+                        ],
+                      ),
+                      maxLines: 1,
+                    )
+                  else if (tag != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.tag,
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        tag,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          color: theme.onTag,
+                        ),
+                      ),
+                    ),
                 ],
               ),
-            ),
-          ],
+            );
+            if (!tall) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  text,
+                  const SizedBox(height: 6),
+                  Expanded(child: fadedImage(fadeTo: 0.3)),
+                ],
+              );
+            }
+            return Stack(
+              children: [
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: math.min(150, box.maxHeight * 0.55),
+                  child: fadedImage(
+                    fadeTo: 0.3,
+                    fit: BoxFit.contain,
+                    alignment: Alignment.bottomCenter,
+                  ),
+                ),
+                text,
+              ],
+            );
+          },
         ),
       ),
     );
   }
 }
 
-/// "Starting at | ₹59" two-part pill hanging from a tile's top edge.
-class _TilePill extends StatelessWidget {
-  final String? eyebrow;
-  final String? badge;
-  final StoreTheme theme;
-  const _TilePill({this.eyebrow, this.badge, required this.theme});
-
-  @override
-  Widget build(BuildContext context) {
-    final light = theme.surface.computeLuminance() > 0.5;
-    return Container(
-      decoration: BoxDecoration(
-        color: light ? Colors.white : Colors.black.withValues(alpha: 0.28),
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
-      ),
-      padding: const EdgeInsets.only(left: 7),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (eyebrow != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Text(
-                eyebrow!,
-                style: TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w700,
-                  color: light ? const Color(0xFF111827) : theme.onSurface,
-                ),
-              ),
-            ),
-          if (badge != null) ...[
-            const SizedBox(width: 4),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-              decoration: BoxDecoration(
-                color: theme.tag,
-                borderRadius: const BorderRadius.only(
-                  bottomRight: Radius.circular(8),
-                ),
-              ),
-              child: Text(
-                badge!,
-                style: TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w900,
-                  color: theme.onTag,
-                ),
-              ),
-            ),
-          ] else
-            const SizedBox(width: 7),
-        ],
-      ),
-    );
-  }
+/// A "Starting at {price}" tile (old wording included) shows its price as
+/// "From ₹499" under the title.
+bool _isPrice(String? eyebrow, String? badge) {
+  final e = eyebrow?.trim().toLowerCase() ?? '';
+  return (badge?.contains('₹') ?? false) ||
+      (badge?.contains('{price}') ?? false) ||
+      e == 'starting at' ||
+      e == 'from' ||
+      e == 'starts at';
 }
 
 /// One wide call-to-action card ("Let's play Secret Santa" style).
@@ -860,11 +825,13 @@ class StoreSpotlight extends ConsumerWidget {
                   child: FestiveLayer(
                     // Only the light particle effects fit inside a card.
                     effects: theme.effects
-                        .where((e) =>
-                            !e.isBand &&
-                            e != FestiveEffect.lanterns &&
-                            e != FestiveEffect.crescent &&
-                            e != FestiveEffect.kites)
+                        .where(
+                          (e) =>
+                              !e.isBand &&
+                              e != FestiveEffect.lanterns &&
+                              e != FestiveEffect.crescent &&
+                              e != FestiveEffect.kites,
+                        )
                         .toList(),
                     accent: theme.accent,
                     density: 0.35,

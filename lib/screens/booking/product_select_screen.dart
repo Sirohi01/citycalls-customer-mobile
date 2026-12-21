@@ -8,6 +8,7 @@ import '../../storefront/pricing.dart';
 import '../../widgets/add_product_sheet.dart';
 import 'address_select_screen.dart';
 import '../../widgets/state_views.dart';
+import 'booking_tint.dart';
 
 // Per docs/rohit/05-customer-app-screen-list.md "Booking" — Product Select/Add,
 // Stage 1 of docs/manish/06-complete-workflow-document.md.
@@ -109,13 +110,13 @@ class _ProductSelectScreenState extends ConsumerState<ProductSelectScreen> {
             right: 0,
             height: 350,
             child: Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    Color(0xFFE8F6EC),
-                    Color(0xFFF2F8F3),
+                    BookingTint.wash,
+                    BookingTint.wash,
                     Color(0xFFF6F7F9),
                   ],
                   stops: [0.0, 0.5, 1.0],
@@ -162,9 +163,9 @@ class _ProductSelectScreenState extends ConsumerState<ProductSelectScreen> {
                                     ),
                                   ],
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.arrow_back,
-                                  color: Color(0xFF16A34A),
+                                  color: BookingTint.accent,
                                   size: 20,
                                 ),
                               ),
@@ -191,8 +192,8 @@ class _ProductSelectScreenState extends ConsumerState<ProductSelectScreen> {
                           children: [
                             TextSpan(
                               text: 'Step $stepNo ',
-                              style: const TextStyle(
-                                color: Color(0xFF16A34A),
+                              style: TextStyle(
+                                color: BookingTint.accent,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13,
                               ),
@@ -229,8 +230,8 @@ class _ProductSelectScreenState extends ConsumerState<ProductSelectScreen> {
                           value: stepNo / steps,
                           minHeight: 5,
                           backgroundColor: Colors.grey.shade200,
-                          valueColor: const AlwaysStoppedAnimation(
-                            Color(0xFF16A34A),
+                          valueColor: AlwaysStoppedAnimation(
+                            BookingTint.accent,
                           ),
                         ),
                       ),
@@ -250,12 +251,12 @@ class _ProductSelectScreenState extends ConsumerState<ProductSelectScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF0FDF4),
+                          color: BookingTint.soft,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.devices_other_rounded,
-                          color: Color(0xFF16A34A),
+                          color: BookingTint.accent,
                           size: 24,
                         ),
                       ),
@@ -275,10 +276,10 @@ class _ProductSelectScreenState extends ConsumerState<ProductSelectScreen> {
                             ),
                             Text(
                               '${widget.draft.serviceName}?',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF16A34A),
+                                color: BookingTint.accent,
                                 height: 1.2,
                               ),
                             ),
@@ -382,10 +383,10 @@ class _ProductSelectScreenState extends ConsumerState<ProductSelectScreen> {
                                 if (charge > 0)
                                   Text(
                                     '${selected.length} × ${formatRupees(charge)} = ${formatRupees(charge * selected.length)}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontWeight: FontWeight.w800,
                                       fontSize: 14,
-                                      color: Color(0xFF16A34A),
+                                      color: BookingTint.accent,
                                     ),
                                   ),
                               ],
@@ -403,15 +404,15 @@ class _ProductSelectScreenState extends ConsumerState<ProductSelectScreen> {
                                     color: Colors.white,
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                      color: const Color(0xFF16A34A),
+                                      color: BookingTint.accent,
                                       width: 1.5,
                                     ),
                                   ),
                                   alignment: Alignment.center,
-                                  child: const Text(
+                                  child: Text(
                                     'Skip',
                                     style: TextStyle(
-                                      color: Color(0xFF16A34A),
+                                      color: BookingTint.accent,
                                       fontSize: 16,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -430,7 +431,7 @@ class _ProductSelectScreenState extends ConsumerState<ProductSelectScreen> {
                                   height: 48,
                                   decoration: BoxDecoration(
                                     color: selected.isNotEmpty
-                                        ? const Color(0xFF16A34A)
+                                        ? BookingTint.accent
                                         : Colors.grey.shade400,
                                     borderRadius: BorderRadius.circular(12),
                                   ),
@@ -513,7 +514,7 @@ IconData _applianceIcon(String productType) {
 }
 
 class _ProductTile extends StatelessWidget {
-  static const _green = Color(0xFF16A34A);
+  static Color get _green => BookingTint.accent;
 
   final String title;
   final String? subtitle;
@@ -538,7 +539,7 @@ class _ProductTile extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 12, left: 20, right: 20),
       decoration: BoxDecoration(
-        color: isAction ? const Color(0xFFF7FDF9) : Colors.white,
+        color: isAction ? BookingTint.wash : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: selected
@@ -572,7 +573,7 @@ class _ProductTile extends StatelessWidget {
                     height: 60,
                     decoration: BoxDecoration(
                       color: highlight
-                          ? const Color(0xFFF0FDF4)
+                          ? BookingTint.soft
                           : const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -589,7 +590,7 @@ class _ProductTile extends StatelessWidget {
                       left: -6,
                       child: Container(
                         padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           color: _green,
                           shape: BoxShape.circle,
                         ),
@@ -613,7 +614,7 @@ class _ProductTile extends StatelessWidget {
                         fontWeight: FontWeight.bold,
                         fontSize: 15,
                         color: isAction
-                            ? const Color(0xFF166534)
+                            ? BookingTint.accent
                             : Colors.black87,
                       ),
                     ),
@@ -643,10 +644,10 @@ class _ProductTile extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF0FDF4),
+                          color: BookingTint.soft,
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(

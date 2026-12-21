@@ -17,6 +17,7 @@ import '../main_shell.dart';
 import 'address_select_screen.dart' show addressIsComplete;
 import 'booking_review_editor.dart';
 import 'booking_success_screen.dart';
+import 'booking_tint.dart';
 
 // Per docs/rohit/05-customer-app-screen-list.md "Booking" — Booking Review & Confirm.
 class BookingReviewScreen extends ConsumerStatefulWidget {
@@ -127,9 +128,9 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        icon: const Icon(
+        icon: Icon(
           Icons.verified_rounded,
-          color: Color(0xFF16A34A),
+          color: BookingTint.accent,
           size: 40,
         ),
         title: const Text('Payment received'),
@@ -294,7 +295,7 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
           if (profile.email != null) 'email': profile.email,
           'name': profile.name,
         },
-        'theme': {'color': '#16A34A'},
+        'theme': {'color': BookingTint.hex},
         'retry': {'enabled': true, 'max_count': 2},
       });
       sheetOpened = true;
@@ -454,13 +455,13 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
             right: 0,
             height: 350,
             child: Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    Color(0xFFE8F6EC),
-                    Color(0xFFF2F8F3),
+                    BookingTint.wash,
+                    BookingTint.wash,
                     Color(0xFFF6F7F9),
                   ],
                   stops: [0.0, 0.5, 1.0],
@@ -499,9 +500,9 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
                               ),
                             ],
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.arrow_back,
-                            color: Color(0xFF16A34A),
+                            color: BookingTint.accent,
                             size: 20,
                           ),
                         ),
@@ -545,8 +546,8 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
                           ),
                           Text(
                             'Step ${draft.stepNumber(5)} of ${draft.totalSteps}',
-                            style: const TextStyle(
-                              color: Color(0xFF16A34A),
+                            style: TextStyle(
+                              color: BookingTint.accent,
                               fontWeight: FontWeight.bold,
                               fontSize: 13,
                             ),
@@ -561,8 +562,8 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
                           value: 1.0,
                           minHeight: 5,
                           backgroundColor: Colors.grey.shade200,
-                          valueColor: const AlwaysStoppedAnimation(
-                            Color(0xFF16A34A),
+                          valueColor: AlwaysStoppedAnimation(
+                            BookingTint.accent,
                           ),
                         ),
                       ),
@@ -703,7 +704,7 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
                           margin: const EdgeInsets.only(bottom: 20),
                           child: FilledButton.icon(
                             style: FilledButton.styleFrom(
-                              backgroundColor: const Color(0xFF16A34A),
+                              backgroundColor: BookingTint.accent,
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
@@ -766,7 +767,7 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
   Widget _billCard(BookingDraft draft) {
     final quote = _quote;
     const muted = Color(0xFF64748B);
-    const green = Color(0xFF16A34A);
+    final green = BookingTint.accent;
     final items = quote?['items'] is List
         ? (quote!['items'] as List).whereType<Map>().toList()
         : const <Map>[];
@@ -909,7 +910,7 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(Icons.receipt_long_rounded, size: 18, color: green),
               SizedBox(width: 8),
@@ -921,7 +922,7 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
           ),
           const SizedBox(height: 6),
           if (_pricingLoading)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
               child: LinearProgressIndicator(minHeight: 3, color: green),
             )
@@ -937,13 +938,13 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: const Color(0xFFF0FDF4),
+              color: BookingTint.soft,
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.verified_outlined, size: 16, color: green),
+                Icon(Icons.verified_outlined, size: 16, color: green),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -953,9 +954,9 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
                       _ =>
                         'Fixed price · no visiting charge · no hidden costs.',
                     },
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
-                      color: Color(0xFF166534),
+                      color: BookingTint.accent,
                       height: 1.35,
                     ),
                   ),
@@ -985,16 +986,16 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFF0FDF4) : Colors.white,
+          color: selected ? BookingTint.soft : Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: selected ? const Color(0xFF16A34A) : Colors.grey.shade200,
+            color: selected ? BookingTint.accent : Colors.grey.shade200,
             width: selected ? 1.6 : 1,
           ),
         ),
         child: Row(
           children: [
-            Icon(icon, color: const Color(0xFF16A34A), size: 22),
+            Icon(icon, color: BookingTint.accent, size: 22),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -1024,7 +1025,7 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
                     ? Icons.radio_button_checked_rounded
                     : Icons.radio_button_off_rounded,
                 color: selected
-                    ? const Color(0xFF16A34A)
+                    ? BookingTint.accent
                     : Colors.grey.shade400,
               ),
           ],
@@ -1098,10 +1099,10 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFFF0FDF4),
+              color: BookingTint.soft,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, size: 20, color: const Color(0xFF16A34A)),
+            child: Icon(icon, size: 20, color: BookingTint.accent),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1132,9 +1133,9 @@ class _BookingReviewScreenState extends ConsumerState<BookingReviewScreen>
             IconButton(
               tooltip: 'Edit $label',
               onPressed: onEdit,
-              icon: const Icon(
+              icon: Icon(
                 Icons.edit_outlined,
-                color: Color(0xFF16A34A),
+                color: BookingTint.accent,
                 size: 19,
               ),
             ),

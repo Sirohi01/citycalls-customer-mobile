@@ -100,14 +100,14 @@ class AppDrawer extends ConsumerWidget {
                     onTap: () => _goToTab(context, ShellTab.categories),
                   ),
                   _MenuListItem(
-                    icon: Icons.bolt_rounded,
+                    icon: Icons.soap_rounded,
                     title: 'ClapPro',
                     subtitle: 'Trusted helpers by the hour',
                     iconColor: const Color(0xFFFCC423),
                     onTap: () => _goToStoreTab(context, ref, StoreBrands.clapPro),
                   ),
                   _MenuListItem(
-                    icon: Icons.auto_awesome_rounded,
+                    icon: Icons.content_cut_rounded,
                     title: 'HiGlow',
                     subtitle: 'Salon & beauty at home',
                     iconColor: const Color(0xFFD4AF37),

@@ -6,8 +6,9 @@ IconData storeIcon(String? key) {
   final k = (key ?? '').toLowerCase();
   const exact = <String, IconData>{
     'all': Icons.grid_view_rounded,
-    'clappro': Icons.bolt_rounded,
-    'higlow': Icons.auto_awesome_rounded,
+    // Helpers for chores (hands at work) and salon at home (scissors).
+    'clappro': Icons.soap_rounded,
+    'higlow': Icons.content_cut_rounded,
     'support': Icons.headset_mic_rounded,
     'verified': Icons.verified_rounded,
     'price': Icons.sell_rounded,
@@ -40,7 +41,7 @@ IconData storeIcon(String? key) {
   if (has('salon') || has('beauty') || has('bliss') || has('spa')) {
     return Icons.face_retouching_natural_rounded;
   }
-  if (has('help') || has('maid')) return Icons.bolt_rounded;
+  if (has('help') || has('maid')) return Icons.soap_rounded;
   if (has('appliance') || has('repair')) return Icons.build_rounded;
   return Icons.home_repair_service_rounded;
 }

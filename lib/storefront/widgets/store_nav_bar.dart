@@ -25,14 +25,14 @@ const _entries = [
   _NavEntry(Icons.person_outline_rounded, Icons.person_rounded, 'Profile'),
 ];
 
-const _pill = Color(0xFFDCFCE7);
-const _activeIcon = Color(0xFF15803D);
-const _ink = Color(0xFF0F172A);
-const _idle = Color(0xFF64748B);
+const _ink = Color(0xFF0B0B0B);
+const _idle = Color(0xFF8A94A6);
+const _lime = Color(0xFF8BD450);
 
 /// Bottom bar: the four tabs plus a shortcut slot at the end
 /// (layout.navBubble — Help by default; admin can point it at an offer).
-/// Equal slots on a full-width bar, so labels never squeeze on small phones.
+/// Calm black-and-white like the home header; the active tab gets a short
+/// bar on top and a filled icon, the shortcut a dark circle with a lime icon.
 class StoreNavBar extends ConsumerWidget {
   final int currentIndex;
   final ValueChanged<int> onSelect;
@@ -64,9 +64,9 @@ class StoreNavBar extends ConsumerWidget {
         borderRadius: radius,
         clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(6, 6, 6, inset > 0 ? inset : 6),
+          padding: EdgeInsets.fromLTRB(6, 0, 6, inset > 0 ? inset : 6),
           child: SizedBox(
-            height: 60,
+            height: 62,
             child: Row(
               children: [
                 for (var i = 0; i < _entries.length; i++)
@@ -91,11 +91,7 @@ class _NavItem extends StatelessWidget {
   final _NavEntry entry;
   final bool selected;
   final VoidCallback onTap;
-  const _NavItem({
-    required this.entry,
-    required this.selected,
-    required this.onTap,
-  });
+  const _NavItem({required this.entry, required this.selected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -106,29 +102,30 @@ class _NavItem extends StatelessWidget {
       excludeSemantics: true,
       child: InkResponse(
         onTap: onTap,
-        radius: 36,
+        radius: 34,
         highlightShape: BoxShape.rectangle,
         borderRadius: BorderRadius.circular(16),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             AnimatedContainer(
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
-              width: selected ? 54 : 40,
-              height: 30,
+              width: selected ? 22 : 0,
+              height: 3,
               decoration: BoxDecoration(
-                color: selected ? _pill : Colors.transparent,
-                borderRadius: BorderRadius.circular(15),
-              ),
-              child: Icon(
-                selected ? entry.activeIcon : entry.icon,
-                size: 22,
-                color: selected ? _activeIcon : _idle,
+                color: _ink,
+                borderRadius: BorderRadius.circular(2),
               ),
             ),
-            const SizedBox(height: 3),
+            const Spacer(),
+            Icon(
+              selected ? entry.activeIcon : entry.icon,
+              size: 23,
+              color: selected ? _ink : _idle,
+            ),
+            const SizedBox(height: 4),
             _NavLabel(entry.label, selected: selected),
+            const Spacer(),
           ],
         ),
       ),
@@ -143,74 +140,66 @@ class _NavLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FittedBox(
-    fit: BoxFit.scaleDown,
-    child: Text(
-      text,
-      maxLines: 1,
-      softWrap: false,
-      style: TextStyle(
-        fontSize: 11,
-        height: 1.1,
-        fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-        color: selected ? _ink : _idle,
-      ),
-    ),
-  );
+        fit: BoxFit.scaleDown,
+        child: Text(
+          text,
+          maxLines: 1,
+          softWrap: false,
+          style: TextStyle(
+            fontSize: 11,
+            height: 1.1,
+            letterSpacing: 0.1,
+            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            color: selected ? _ink : _idle,
+          ),
+        ),
+      );
 }
 
-/// The admin-set shortcut (Help by default) as the bar's last slot: a solid
-/// coloured circle so it reads as an action, not a tab.
+/// The admin-set shortcut (Help by default) as the bar's last slot: a dark
+/// circle so it reads as an action, not a tab.
 class _NavShortcut extends ConsumerWidget {
   final StoreItem item;
   const _NavShortcut({required this.item});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final color = item.color ?? _activeIcon;
-    final title = item.title?.trim().isNotEmpty == true
-        ? item.title!.trim()
-        : 'Help';
+    // The default green reads as lime on black, like the home header.
+    final c = item.color;
+    final iconColor =
+        c == null || c.toARGB32() == 0xFF16A34A ? _lime : c;
+    final title = item.title?.trim().isNotEmpty == true ? item.title!.trim() : 'Help';
     return Semantics(
       button: true,
       label: title,
       excludeSemantics: true,
       child: InkResponse(
         onTap: () => runStoreAction(context, ref, item.action),
-        radius: 36,
+        radius: 34,
         highlightShape: BoxShape.rectangle,
         borderRadius: BorderRadius.circular(16),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            const SizedBox(height: 3),
             Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: color,
+              width: 32,
+              height: 32,
+              decoration: const BoxDecoration(
+                color: _ink,
                 shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: color.withValues(alpha: 0.35),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
               ),
               clipBehavior: Clip.antiAlias,
               child: item.image != null
                   ? StoreImage(
                       item.image,
                       fit: BoxFit.cover,
-                      fallback: Icon(
-                        storeIcon(item.icon),
-                        size: 17,
-                        color: Colors.white,
-                      ),
+                      fallback: Icon(storeIcon(item.icon), size: 17, color: iconColor),
                     )
-                  : Icon(storeIcon(item.icon), size: 17, color: Colors.white),
+                  : Icon(storeIcon(item.icon), size: 17, color: iconColor),
             ),
             const SizedBox(height: 3),
-            _NavLabel(title, selected: false),
+            _NavLabel(title, selected: true),
           ],
         ),
       ),

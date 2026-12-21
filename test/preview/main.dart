@@ -27,6 +27,8 @@ import 'package:citycalls_customer/providers/booking_providers.dart';
 import 'package:citycalls_customer/models/service_request_models.dart';
 import 'package:citycalls_customer/providers/service_request_providers.dart';
 import 'package:citycalls_customer/screens/booking/booking_review_screen.dart';
+import 'package:citycalls_customer/screens/booking/booking_tint.dart';
+import 'package:citycalls_customer/storefront/store_theme.dart';
 import 'package:citycalls_customer/screens/my_services_screen.dart';
 import 'package:citycalls_customer/screens/profile_screen.dart';
 import 'package:citycalls_customer/screens/service_browse_screen.dart';
@@ -491,7 +493,18 @@ class _PreviewShell extends StatelessWidget {
           data: mq.copyWith(size: Size(width, mq.size.height)),
           child: switch (_q('screen')) {
             'detail' => ServiceDetailScreen(serviceId: _q('id') ?? 's15'),
-            'review' => BookingReviewScreen(draft: _reviewDraft(_q('kind') ?? 'fixed')),
+            'review' => Builder(builder: (_) {
+                final brand = _q('brand');
+                BookingTint.use(
+                  brand == 'clappro'
+                      ? StoreThemes.clapPro
+                      : brand == 'higlow'
+                          ? StoreThemes.hiGlow
+                          : StoreThemes.classic,
+                  brand: brand != null,
+                );
+                return BookingReviewScreen(draft: _reviewDraft(_q('kind') ?? 'fixed'));
+              }),
             'tab' => _TabPreview(index: int.tryParse(_q('index') ?? '') ?? 1),
             _ => Scaffold(
                 body: const StorefrontScreen(),

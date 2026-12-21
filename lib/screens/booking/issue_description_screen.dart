@@ -6,6 +6,7 @@ import '../../models/booking_models.dart';
 import '../../providers/booking_providers.dart';
 import '../../providers/customer_providers.dart';
 import 'slot_selection_screen.dart';
+import 'booking_tint.dart';
 
 // Per docs/rohit/05-customer-app-screen-list.md "Booking" — Issue Description
 // + Image Upload.
@@ -86,13 +87,13 @@ class _IssueDescriptionScreenState
             right: 0,
             height: 350,
             child: Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    Color(0xFFE8F6EC),
-                    Color(0xFFF2F8F3),
+                    BookingTint.wash,
+                    BookingTint.wash,
                     Color(0xFFF6F7F9),
                   ],
                   stops: [0.0, 0.5, 1.0],
@@ -147,7 +148,7 @@ class _IssueDescriptionScreenState
                         TextSpan(
                             text: 'Step ${widget.draft.stepNumber(3)} ',
                             style: TextStyle(
-                                color: Color(0xFF16A34A),
+                                color: BookingTint.accent,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13)),
                         TextSpan(
@@ -177,7 +178,7 @@ class _IssueDescriptionScreenState
                           minHeight: 5,
                           backgroundColor: Colors.grey.shade200,
                           valueColor:
-                              const AlwaysStoppedAnimation(Color(0xFF16A34A)),
+                              AlwaysStoppedAnimation(BookingTint.accent),
                         ),
                       ),
                     ],
@@ -199,11 +200,11 @@ class _IssueDescriptionScreenState
                               Container(
                                 padding: const EdgeInsets.all(10),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF0FDF4),
+                                  color: BookingTint.soft,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
-                                child: const Icon(Icons.assignment_outlined,
-                                    color: Color(0xFF16A34A), size: 20),
+                                child: Icon(Icons.assignment_outlined,
+                                    color: BookingTint.accent, size: 20),
                               ),
                               const SizedBox(width: 14),
                               const Expanded(
@@ -251,7 +252,7 @@ class _IssueDescriptionScreenState
                                       borderRadius: BorderRadius.circular(12),
                                       border: Border.all(
                                           color: isSelected
-                                              ? const Color(0xFF16A34A)
+                                              ? BookingTint.accent
                                               : Colors.grey.shade300,
                                           width: isSelected ? 1.5 : 1),
                                       boxShadow: [
@@ -267,7 +268,7 @@ class _IssueDescriptionScreenState
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Icon(Icons.build_circle_outlined,
-                                            color: const Color(0xFF16A34A)
+                                            color: BookingTint.accent
                                                 .withValues(alpha: 0.7),
                                             size: 18),
                                         const SizedBox(width: 8),
@@ -298,11 +299,11 @@ class _IssueDescriptionScreenState
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF0FDF4),
+                                color: BookingTint.soft,
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: const Icon(Icons.chat_bubble_outline,
-                                  color: Color(0xFF16A34A), size: 20),
+                              child: Icon(Icons.chat_bubble_outline,
+                                  color: BookingTint.accent, size: 20),
                             ),
                             const SizedBox(width: 14),
                             const Expanded(
@@ -388,11 +389,11 @@ class _IssueDescriptionScreenState
                             Container(
                               padding: const EdgeInsets.all(10),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF0FDF4),
+                                color: BookingTint.soft,
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: const Icon(Icons.image_outlined,
-                                  color: Color(0xFF16A34A), size: 20),
+                              child: Icon(Icons.image_outlined,
+                                  color: BookingTint.accent, size: 20),
                             ),
                             const SizedBox(width: 14),
                             const Expanded(
@@ -447,11 +448,11 @@ class _IssueDescriptionScreenState
                                         offset: const Offset(0, 3)),
                                   ],
                                 ),
-                                child: const Column(
+                                child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Icon(Icons.add_a_photo_outlined,
-                                        color: Color(0xFF16A34A), size: 28),
+                                        color: BookingTint.accent, size: 28),
                                     SizedBox(height: 6),
                                     Text('Add Photo',
                                         style: TextStyle(
@@ -523,7 +524,7 @@ class _IssueDescriptionScreenState
                       height: 48,
                       decoration: BoxDecoration(
                         color: canProceed
-                            ? const Color(0xFF16A34A)
+                            ? BookingTint.accent
                             : Colors.grey.shade400,
                         borderRadius: BorderRadius.circular(12),
                       ),

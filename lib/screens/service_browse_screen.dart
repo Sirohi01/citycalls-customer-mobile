@@ -1079,13 +1079,13 @@ IconData _getCategoryIcon(String label) {
     return Icons.format_paint_rounded;
   }
   if (l.contains('salon') || l.contains('beauty')) {
-    return Icons.face_retouching_natural_rounded;
+    return Icons.content_cut_rounded;
   }
   if (l.contains('wash')) {
     return Icons.local_laundry_service_rounded;
   }
   if (l.contains('help')) {
-    return Icons.bolt_rounded;
+    return Icons.soap_rounded;
   }
   return Icons.handyman_rounded;
 }

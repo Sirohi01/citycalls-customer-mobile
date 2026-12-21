@@ -12,6 +12,7 @@ import '../../providers/geo_providers.dart';
 import '../../providers/location_providers.dart';
 import 'issue_description_screen.dart';
 import '../../widgets/state_views.dart';
+import 'booking_tint.dart';
 
 // Per docs/rohit/05-customer-app-screen-list.md "Booking" — Address Select/Add.
 class AddressSelectScreen extends ConsumerStatefulWidget {
@@ -163,13 +164,13 @@ class _AddressSelectScreenState extends ConsumerState<AddressSelectScreen> {
             right: 0,
             height: 350,
             child: Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    Color(0xFFE8F6EC),
-                    Color(0xFFF2F8F3),
+                    BookingTint.wash,
+                    BookingTint.wash,
                     Color(0xFFF6F7F9),
                   ],
                   stops: [0.0, 0.5, 1.0],
@@ -211,9 +212,9 @@ class _AddressSelectScreenState extends ConsumerState<AddressSelectScreen> {
                                   ),
                                 ],
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.arrow_back,
-                                color: Color(0xFF16A34A),
+                                color: BookingTint.accent,
                                 size: 20,
                               ),
                             ),
@@ -235,7 +236,7 @@ class _AddressSelectScreenState extends ConsumerState<AddressSelectScreen> {
                             TextSpan(
                               text: 'Step ${widget.draft.stepNumber(2)} ',
                               style: TextStyle(
-                                color: Color(0xFF16A34A),
+                                color: BookingTint.accent,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13,
                               ),
@@ -274,8 +275,8 @@ class _AddressSelectScreenState extends ConsumerState<AddressSelectScreen> {
                               widget.draft.totalSteps,
                           minHeight: 5,
                           backgroundColor: Colors.grey.shade200,
-                          valueColor: const AlwaysStoppedAnimation(
-                            Color(0xFF16A34A),
+                          valueColor: AlwaysStoppedAnimation(
+                            BookingTint.accent,
                           ),
                         ),
                       ),
@@ -295,12 +296,12 @@ class _AddressSelectScreenState extends ConsumerState<AddressSelectScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF0FDF4),
+                          color: BookingTint.soft,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.location_on,
-                          color: Color(0xFF16A34A),
+                          color: BookingTint.accent,
                           size: 24,
                         ),
                       ),
@@ -318,12 +319,12 @@ class _AddressSelectScreenState extends ConsumerState<AddressSelectScreen> {
                                 height: 1.2,
                               ),
                             ),
-                            const Text(
+                            Text(
                               'technician visit?',
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF16A34A),
+                                color: BookingTint.accent,
                                 height: 1.2,
                               ),
                             ),
@@ -455,7 +456,7 @@ class _AddressSelectScreenState extends ConsumerState<AddressSelectScreen> {
                                     (_selectedAddressId != null ||
                                         (_currentSelected &&
                                             currentPlace != null))
-                                    ? const Color(0xFF16A34A)
+                                    ? BookingTint.accent
                                     : Colors.grey.shade400,
                                 borderRadius: BorderRadius.circular(12),
                               ),
@@ -844,8 +845,8 @@ class _AddAddressSheetState extends ConsumerState<_AddAddressSheet> {
                   ),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(44),
-                    foregroundColor: const Color(0xFF16A34A),
-                    side: const BorderSide(color: Color(0xFF16A34A)),
+                    foregroundColor: BookingTint.accent,
+                    side: BorderSide(color: BookingTint.accent),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -917,7 +918,7 @@ class _AddAddressSheetState extends ConsumerState<_AddAddressSheet> {
                       style: TextStyle(
                         fontSize: 12,
                         color: _pinNotice!.startsWith('We serve')
-                            ? const Color(0xFF16A34A)
+                            ? BookingTint.accent
                             : Colors.orange.shade800,
                       ),
                     ),
@@ -1008,18 +1009,18 @@ class _SelectedAddressSummary extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFFDF4),
+        color: BookingTint.wash,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: const Color(0xFF16A34A).withValues(alpha: 0.25),
+          color: BookingTint.accent.withValues(alpha: 0.25),
         ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.check_circle_rounded,
-            color: Color(0xFF16A34A),
+            color: BookingTint.accent,
             size: 20,
           ),
           const SizedBox(width: 10),
@@ -1029,10 +1030,10 @@ class _SelectedAddressSummary extends StatelessWidget {
               children: [
                 Text(
                   'Using $title',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 13.5,
-                    color: Color(0xFF14532D),
+                    color: BookingTint.accent,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -1040,9 +1041,9 @@ class _SelectedAddressSummary extends StatelessWidget {
                   line,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: Color(0xFF166534),
+                    color: BookingTint.accent,
                   ),
                 ),
               ],
@@ -1079,7 +1080,7 @@ class _AddressTile extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: selected ? const Color(0xFF16A34A) : Colors.grey.shade200,
+          color: selected ? BookingTint.accent : Colors.grey.shade200,
           width: selected ? 1.5 : 1,
         ),
         boxShadow: [
@@ -1106,7 +1107,7 @@ class _AddressTile extends StatelessWidget {
                     height: 60,
                     decoration: BoxDecoration(
                       color: isAction || selected
-                          ? const Color(0xFFF0FDF4)
+                          ? BookingTint.soft
                           : const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -1114,7 +1115,7 @@ class _AddressTile extends StatelessWidget {
                     child: Icon(
                       icon,
                       color: isAction || selected
-                          ? const Color(0xFF16A34A)
+                          ? BookingTint.accent
                           : Colors.black38,
                       size: isAction ? 24 : 28,
                     ),
@@ -1125,8 +1126,8 @@ class _AddressTile extends StatelessWidget {
                       left: -6,
                       child: Container(
                         padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF16A34A),
+                        decoration: BoxDecoration(
+                          color: BookingTint.accent,
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(

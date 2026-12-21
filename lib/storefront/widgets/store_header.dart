@@ -43,7 +43,8 @@ class BrandMark extends StatelessWidget {
     switch (brandId) {
       case 'clappro':
         return Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.bolt_rounded, size: size + 3, color: iconColor ?? color),
+          Icon(Icons.soap_rounded, size: size + 2, color: iconColor ?? color),
+          const SizedBox(width: 3),
           Text('Clap',
               style: TextStyle(
                   fontSize: size,
@@ -61,7 +62,7 @@ class BrandMark extends StatelessWidget {
         ]);
       case 'higlow':
         return Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.auto_awesome_rounded,
+          Icon(Icons.content_cut_rounded,
               size: size, color: iconColor ?? color),
           const SizedBox(width: 3),
           Text('HiGlow',

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/booking_models.dart';
 import '../../providers/booking_providers.dart';
 import 'booking_review_screen.dart';
+import 'booking_tint.dart';
 
 class SlotSelectionScreen extends ConsumerStatefulWidget {
   final BookingDraft draft;
@@ -55,13 +56,13 @@ class _SlotSelectionScreenState extends ConsumerState<SlotSelectionScreen> {
             right: 0,
             height: 350,
             child: Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    Color(0xFFE8F6EC),
-                    Color(0xFFF2F8F3),
+                    BookingTint.wash,
+                    BookingTint.wash,
                     Color(0xFFF6F7F9),
                   ],
                   stops: [0.0, 0.5, 1.0],
@@ -99,8 +100,8 @@ class _SlotSelectionScreenState extends ConsumerState<SlotSelectionScreen> {
                                   ),
                                 ],
                               ),
-                              child: const Icon(Icons.arrow_back,
-                                  color: Color(0xFF16A34A), size: 20),
+                              child: Icon(Icons.arrow_back,
+                                  color: BookingTint.accent, size: 20),
                             ),
                           ),
                           const SizedBox(width: 16),
@@ -116,7 +117,7 @@ class _SlotSelectionScreenState extends ConsumerState<SlotSelectionScreen> {
                         TextSpan(
                             text: 'Step ${widget.draft.stepNumber(4)} ',
                             style: TextStyle(
-                                color: Color(0xFF16A34A),
+                                color: BookingTint.accent,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13)),
                         TextSpan(
@@ -147,7 +148,7 @@ class _SlotSelectionScreenState extends ConsumerState<SlotSelectionScreen> {
                           minHeight: 5,
                           backgroundColor: Colors.grey.shade200,
                           valueColor:
-                              const AlwaysStoppedAnimation(Color(0xFF16A34A)),
+                              AlwaysStoppedAnimation(BookingTint.accent),
                         ),
                       ),
                     ],
@@ -177,13 +178,13 @@ class _SlotSelectionScreenState extends ConsumerState<SlotSelectionScreen> {
                               width: 24,
                               height: 24,
                               alignment: Alignment.center,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFF0FDF4),
+                              decoration: BoxDecoration(
+                                color: BookingTint.soft,
                                 shape: BoxShape.circle,
                               ),
-                              child: const Text('1',
+                              child: Text('1',
                                   style: TextStyle(
-                                      color: Color(0xFF16A34A),
+                                      color: BookingTint.accent,
                                       fontWeight: FontWeight.bold,
                                       fontSize: 13)),
                             ),
@@ -252,17 +253,17 @@ class _SlotSelectionScreenState extends ConsumerState<SlotSelectionScreen> {
                                   width: 60,
                                   decoration: BoxDecoration(
                                     color: selected
-                                        ? const Color(0xFF16A34A)
+                                        ? BookingTint.accent
                                         : Colors.white,
                                     borderRadius: BorderRadius.circular(16),
                                     border: Border.all(
                                         color: selected
-                                            ? const Color(0xFF16A34A)
+                                            ? BookingTint.accent
                                             : Colors.grey.shade300),
                                     boxShadow: [
                                       if (selected)
                                         BoxShadow(
-                                            color: const Color(0xFF16A34A)
+                                            color: BookingTint.accent
                                                 .withValues(alpha: 0.3),
                                             blurRadius: 10,
                                             offset: const Offset(0, 4))
@@ -320,13 +321,13 @@ class _SlotSelectionScreenState extends ConsumerState<SlotSelectionScreen> {
                               width: 24,
                               height: 24,
                               alignment: Alignment.center,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFF0FDF4),
+                              decoration: BoxDecoration(
+                                color: BookingTint.soft,
                                 shape: BoxShape.circle,
                               ),
-                              child: const Text('2',
+                              child: Text('2',
                                   style: TextStyle(
-                                      color: Color(0xFF16A34A),
+                                      color: BookingTint.accent,
                                       fontWeight: FontWeight.bold,
                                       fontSize: 13)),
                             ),
@@ -444,7 +445,7 @@ class _SlotSelectionScreenState extends ConsumerState<SlotSelectionScreen> {
                       height: 48,
                       decoration: BoxDecoration(
                         color: (_selectedDate != null && _selectedSlot != null)
-                            ? const Color(0xFF16A34A)
+                            ? BookingTint.accent
                             : Colors.grey.shade300,
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -523,7 +524,7 @@ class _SlotList extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                           color: isSelected
-                              ? const Color(0xFF16A34A)
+                              ? BookingTint.accent
                               : (slot.available
                                   ? Colors.grey.shade200
                                   : Colors.grey.shade100),
@@ -541,9 +542,9 @@ class _SlotList extends ConsumerWidget {
                         Icon(Icons.schedule,
                             size: 16,
                             color: isSelected
-                                ? const Color(0xFF16A34A)
+                                ? BookingTint.accent
                                 : (slot.available
-                                    ? const Color(0xFF16A34A)
+                                    ? BookingTint.accent
                                         .withValues(alpha: 0.6)
                                     : Colors.black26)),
                         const SizedBox(width: 6),
@@ -555,7 +556,7 @@ class _SlotList extends ConsumerWidget {
                                 fontWeight: FontWeight.w600,
                                 color: slot.available
                                     ? (isSelected
-                                        ? const Color(0xFF16A34A)
+                                        ? BookingTint.accent
                                         : Colors.black87)
                                     : Colors.black26),
                             maxLines: 1,
@@ -563,10 +564,10 @@ class _SlotList extends ConsumerWidget {
                           ),
                         ),
                         if (isSelected)
-                          const Padding(
+                          Padding(
                             padding: EdgeInsets.only(left: 4),
                             child: Icon(Icons.check_circle,
-                                size: 16, color: Color(0xFF16A34A)),
+                                size: 16, color: BookingTint.accent),
                           )
                       ],
                     ),
@@ -592,8 +593,8 @@ class _SlotList extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: Colors.grey.shade200),
                     ),
-                    child: const Icon(Icons.event_note,
-                        color: Color(0xFF16A34A), size: 24),
+                    child: Icon(Icons.event_note,
+                        color: BookingTint.accent, size: 24),
                   ),
                   const SizedBox(width: 14),
                   const Expanded(

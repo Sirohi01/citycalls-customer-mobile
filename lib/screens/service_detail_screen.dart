@@ -17,6 +17,7 @@ import '../widgets/media_gallery.dart';
 import '../models/media_models.dart';
 import '../models/booking_models.dart';
 import 'booking/address_select_screen.dart';
+import 'booking/booking_tint.dart';
 import 'booking/product_select_screen.dart';
 import '../widgets/state_views.dart';
 import '../storefront/pricing.dart';
@@ -368,9 +369,9 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
               background: look.theme.tag,
               foreground: look.theme.onTag,
               icon: look.brand == StoreBrands.hiGlow
-                  ? Icons.auto_awesome_rounded
+                  ? Icons.content_cut_rounded
                   : look.brand == StoreBrands.clapPro
-                  ? Icons.bolt_rounded
+                  ? Icons.soap_rounded
                   : Icons.verified_rounded,
               label: look.brandName,
             ),
@@ -983,6 +984,8 @@ class _ServiceDetailScreenState extends ConsumerState<ServiceDetailScreen> {
           : null,
       preferCurrentLocation: _pinSource == _PinSource.current,
     );
+    // The steps take this page's brand colours.
+    BookingTint.use(_look.theme, brand: _look.brand != null);
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => needsAppliance

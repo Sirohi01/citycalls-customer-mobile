@@ -4,6 +4,7 @@ import '../main_shell.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/service_request_providers.dart';
 import '../../storefront/pricing.dart';
+import 'booking_tint.dart';
 
 class BookingSuccessScreen extends ConsumerWidget {
   final String requestNumber;
@@ -29,7 +30,7 @@ class BookingSuccessScreen extends ConsumerWidget {
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    const Color(0xFF16A34A).withValues(alpha: 0.08),
+                    BookingTint.accent.withValues(alpha: 0.08),
                     Colors.transparent,
                   ],
                 ),
@@ -46,7 +47,7 @@ class BookingSuccessScreen extends ConsumerWidget {
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    const Color(0xFF16A34A).withValues(alpha: 0.08),
+                    BookingTint.accent.withValues(alpha: 0.08),
                     Colors.transparent,
                   ],
                 ),
@@ -77,7 +78,7 @@ class BookingSuccessScreen extends ConsumerWidget {
                                   height: 130,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    color: const Color(0xFF16A34A).withValues(alpha: 0.1),
+                                    color: BookingTint.accent.withValues(alpha: 0.1),
                                   ),
                                 ),
                                 // Main green circle
@@ -85,11 +86,11 @@ class BookingSuccessScreen extends ConsumerWidget {
                                   width: 96,
                                   height: 96,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF16A34A),
+                                    color: BookingTint.accent,
                                     shape: BoxShape.circle,
                                     boxShadow: [
                                       BoxShadow(
-                                        color: const Color(0xFF16A34A).withValues(alpha: 0.3),
+                                        color: BookingTint.accent.withValues(alpha: 0.3),
                                         blurRadius: 16,
                                         offset: const Offset(0, 8),
                                       ),
@@ -98,10 +99,10 @@ class BookingSuccessScreen extends ConsumerWidget {
                                   child: const Icon(Icons.check, color: Colors.white, size: 50),
                                 ),
                                 // Confetti pieces (simplified via positioned icons/shapes)
-                                Positioned(top: 20, left: 30, child: Transform.rotate(angle: -0.5, child: Container(width: 6, height: 16, color: const Color(0xFF16A34A)))),
-                                Positioned(top: 10, right: 40, child: Transform.rotate(angle: 0.5, child: Container(width: 8, height: 20, color: const Color(0xFF16A34A)))),
-                                Positioned(bottom: 20, left: 10, child: Transform.rotate(angle: 0.8, child: Container(width: 8, height: 18, color: const Color(0xFF16A34A)))),
-                                Positioned(bottom: 40, right: 10, child: Transform.rotate(angle: -0.8, child: Container(width: 7, height: 16, color: const Color(0xFF16A34A)))),
+                                Positioned(top: 20, left: 30, child: Transform.rotate(angle: -0.5, child: Container(width: 6, height: 16, color: BookingTint.accent))),
+                                Positioned(top: 10, right: 40, child: Transform.rotate(angle: 0.5, child: Container(width: 8, height: 20, color: BookingTint.accent))),
+                                Positioned(bottom: 20, left: 10, child: Transform.rotate(angle: 0.8, child: Container(width: 8, height: 18, color: BookingTint.accent))),
+                                Positioned(bottom: 40, right: 10, child: Transform.rotate(angle: -0.8, child: Container(width: 7, height: 16, color: BookingTint.accent))),
                               ],
                             ),
                           ),
@@ -123,17 +124,17 @@ class BookingSuccessScreen extends ConsumerWidget {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF16A34A).withValues(alpha: 0.1),
+                                color: BookingTint.accent.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(30),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.verified_rounded, color: Color(0xFF16A34A), size: 18),
+                                  Icon(Icons.verified_rounded, color: BookingTint.accent, size: 18),
                                   const SizedBox(width: 6),
                                   Text(
                                     'Paid ${formatRupees(paidOnline!)} online',
-                                    style: const TextStyle(color: Color(0xFF166534), fontWeight: FontWeight.w800, fontSize: 13.5),
+                                    style: TextStyle(color: BookingTint.accent, fontWeight: FontWeight.w800, fontSize: 13.5),
                                   ),
                                 ],
                               ),
@@ -145,7 +146,7 @@ class BookingSuccessScreen extends ConsumerWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF0FDF4),
+                              color: BookingTint.soft,
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: Row(
@@ -154,7 +155,7 @@ class BookingSuccessScreen extends ConsumerWidget {
                                 Stack(
                                   clipBehavior: Clip.none,
                                   children: [
-                                    const Icon(Icons.description_outlined, color: Color(0xFF16A34A), size: 36),
+                                    Icon(Icons.description_outlined, color: BookingTint.accent, size: 36),
                                     Positioned(
                                       bottom: -4,
                                       right: -4,
@@ -166,8 +167,8 @@ class BookingSuccessScreen extends ConsumerWidget {
                                         ),
                                         child: Container(
                                           padding: const EdgeInsets.all(2),
-                                          decoration: const BoxDecoration(
-                                            color: Color(0xFF16A34A),
+                                          decoration: BoxDecoration(
+                                            color: BookingTint.accent,
                                             shape: BoxShape.circle,
                                           ),
                                           child: const Icon(Icons.check, color: Colors.white, size: 10),
@@ -219,7 +220,7 @@ class BookingSuccessScreen extends ConsumerWidget {
                               height: 48,
                               padding: const EdgeInsets.symmetric(horizontal: 20),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF0F5132), // Darker green as per mockup
+                                color: BookingTint.accent, // Darker green as per mockup
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: const Row(
@@ -240,11 +241,11 @@ class BookingSuccessScreen extends ConsumerWidget {
                               height: 48,
                               decoration: BoxDecoration(
                                 color: Colors.white,
-                                border: Border.all(color: const Color(0xFF16A34A), width: 1.5),
+                                border: Border.all(color: BookingTint.accent, width: 1.5),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               alignment: Alignment.center,
-                              child: const Text('Book Another Service', style: TextStyle(color: Color(0xFF16A34A), fontSize: 15, fontWeight: FontWeight.bold)),
+                              child: Text('Book Another Service', style: TextStyle(color: BookingTint.accent, fontSize: 15, fontWeight: FontWeight.bold)),
                             ),
                           ),
                         ],
@@ -258,7 +259,7 @@ class BookingSuccessScreen extends ConsumerWidget {
                   padding: const EdgeInsets.only(bottom: 16),
                   child: Column(
                     children: [
-                      const Icon(Icons.home, color: Color(0xFF16A34A), size: 20),
+                      Icon(Icons.home, color: BookingTint.accent, size: 20),
                       const SizedBox(height: 4),
                       const Text('We\'re here to keep your home running smoothly', style: TextStyle(color: Colors.black54, fontSize: 11)),
                     ],

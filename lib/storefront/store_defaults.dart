@@ -202,7 +202,7 @@ final _allSections = <StoreSection>[
         action: _toClapPro,
       ),
       StoreItem(
-        eyebrow: 'Starting at',
+        eyebrow: 'From',
         badge: '{price}',
         title: 'AC Service',
         image: 'assets/home_top_bannar/ac-bannar.png',
@@ -210,20 +210,19 @@ final _allSections = <StoreSection>[
       ),
       const StoreItem(
         eyebrow: 'HiGlow',
-        badge: 'Salon',
-        title: 'Beauty at Home',
+                title: 'Beauty at Home',
         image: 'assets/salon_top_bannar/cuting.png',
         action: _toHiGlow,
       ),
       StoreItem(
-        eyebrow: 'Starting at',
+        eyebrow: 'From',
         badge: '{price}',
         title: 'Appliance Repair',
         image: 'assets/home/hero_appliances.png',
         action: _cat('appliance,repair'),
       ),
       StoreItem(
-        eyebrow: 'Starting at',
+        eyebrow: 'From',
         badge: '{price}',
         title: 'Home Cleaning',
         image: 'assets/home_top_bannar/chemni-bannar.png',
