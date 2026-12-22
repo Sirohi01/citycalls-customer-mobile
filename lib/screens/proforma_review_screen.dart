@@ -6,6 +6,7 @@ import '../providers/service_request_providers.dart';
 import '../theme/app_theme.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/state_views.dart';
+import 'invoice_view_screen.dart';
 
 class ProformaReviewScreen extends ConsumerStatefulWidget {
   final String requestId;
@@ -26,9 +27,14 @@ class _ProformaReviewScreenState extends ConsumerState<ProformaReviewScreen> {
           .read(proformaForRequestProvider(widget.requestId).future))!;
       await ref.read(financeRepositoryProvider).acceptProforma(proforma.id);
       ref.invalidate(proformaForRequestProvider(widget.requestId));
+      ref.invalidate(invoiceForRequestProvider(widget.requestId));
       ref.invalidate(serviceRequestDetailProvider(widget.requestId));
       ref.invalidate(myServiceRequestsProvider);
-      if (mounted) Navigator.of(context).pop();
+      // Accepting issues the invoice, so go straight to paying it.
+      if (mounted) {
+        Navigator.of(context).pushReplacement(MaterialPageRoute(
+            builder: (_) => InvoiceViewScreen(requestId: widget.requestId)));
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)

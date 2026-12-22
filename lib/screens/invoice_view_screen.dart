@@ -74,11 +74,30 @@ class _InvoiceViewScreenState extends ConsumerState<InvoiceViewScreen> with Widg
       body: invoice.when(
         data: (inv) {
           if (inv == null) {
-            return const AppEmptyView(
-              icon: Icons.receipt_long_outlined,
-              title: 'No invoice yet',
-              subtitle:
-                  'Your bill appears here once the work is done and the invoice is raised.',
+            final accepted = ref.watch(proformaForRequestProvider(requestId))
+                    .valueOrNull?.status ==
+                'ACCEPTED';
+            // Pull down to check again (the invoice is issued on the server).
+            return RefreshIndicator(
+              onRefresh: () async {
+                ref.invalidate(proformaForRequestProvider(requestId));
+                ref.invalidate(invoiceForRequestProvider(requestId));
+                await ref
+                    .read(invoiceForRequestProvider(requestId).future)
+                    .catchError((_) => null);
+              },
+              child: ListView(
+                children: [
+                  const SizedBox(height: 60),
+                  AppEmptyView(
+                    icon: Icons.receipt_long_outlined,
+                    title: accepted ? 'Bill accepted' : 'No invoice yet',
+                    subtitle: accepted
+                        ? 'Your invoice is being prepared. Pull down to refresh, or pay your service professional directly.'
+                        : 'Your bill appears here once the work is done and the invoice is raised.',
+                  ),
+                ],
+              ),
             );
           }
           final payments = ref.watch(paymentsForInvoiceProvider(inv.id));

@@ -81,9 +81,16 @@ class PushNotificationService {
     final title = message.notification?.title;
     final body = message.notification?.body;
     if (context == null || (title == null && body == null)) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    // A newer push replaces the one on screen instead of queueing behind it.
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
       behavior: SnackBarBehavior.floating,
-      duration: const Duration(seconds: 6),
+      duration: const Duration(seconds: 5),
+      // Flutter keeps a SnackBar with an action until it is tapped away;
+      // this one leaves by itself (and can still be swiped away).
+      persist: false,
       content: Text([if (title != null) title, if (body != null) body].join('\n'),
           maxLines: 3, overflow: TextOverflow.ellipsis),
       action: SnackBarAction(label: 'View', onPressed: () => _openFor(message)),

@@ -309,13 +309,30 @@ class ActivityLogEntry {
   final String timestamp;
   final String? actorName;
 
+  /// The status a STATUS_CHANGED step moved to (newer servers send it).
+  final String? toStatus;
+
+  /// An automatic step: its note is for the office, not the customer.
+  final bool system;
+
   ActivityLogEntry({
     required this.id,
     required this.action,
     this.reason,
     required this.timestamp,
     this.actorName,
+    this.toStatus,
+    this.system = false,
   });
+
+  /// Note to show the customer, if any. Automatic-step notes (estimate sync
+  /// "Automatic recovery from estimate …") are hidden, old entries included.
+  String? get customerNote {
+    final r = reason?.trim();
+    if (r == null || r.isEmpty || system) return null;
+    if (r.startsWith('Automatic recovery')) return null;
+    return r;
+  }
 
   factory ActivityLogEntry.fromJson(Map<String, dynamic> json) {
     return ActivityLogEntry(
@@ -324,6 +341,8 @@ class ActivityLogEntry {
       reason: json['reason'] as String?,
       timestamp: json['timestamp'] as String,
       actorName: json['actorName'] as String?,
+      toStatus: json['toStatus'] as String?,
+      system: json['system'] == true,
     );
   }
 }

@@ -115,6 +115,15 @@ class _ServiceRequestDetailScreenState
           final proformaAwaitingAcceptance = sr.status == 'PAYMENT_PENDING' &&
               ref.watch(proformaForRequestProvider(requestId))
                       .valueOrNull?.status == 'SHARED';
+          final invoice = (sr.status == 'PAYMENT_PENDING' ||
+                  sr.status == 'PARTIALLY_PAID')
+              ? ref.watch(invoiceForRequestProvider(requestId)).valueOrNull
+              : null;
+          final amountDue = invoice != null &&
+                  invoice.status != 'CANCELLED' &&
+                  invoice.outstanding > 0
+              ? invoice.outstanding
+              : null;
           return RefreshIndicator(
             onRefresh: () async {
               ref.invalidate(serviceRequestDetailProvider(requestId));
@@ -124,6 +133,8 @@ class _ServiceRequestDetailScreenState
               ref.invalidate(gateInviteProvider(requestId));
               ref.invalidate(estimatesForRequestProvider(requestId));
               ref.invalidate(estimateForRequestProvider(requestId));
+              ref.invalidate(proformaForRequestProvider(requestId));
+              ref.invalidate(invoiceForRequestProvider(requestId));
             },
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
@@ -198,15 +209,18 @@ class _ServiceRequestDetailScreenState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       activityLog.when(
-                        data: (entries) => entries.isEmpty
-                            ? const Text('No updates yet.',
-                                style: TextStyle(color: kMuted))
-                            : Column(children: [
-                                for (var i = 0; i < entries.length; i++)
-                                  _timelineEntry(entries[i],
-                                      isLast: i == entries.length - 1,
-                                      isFirst: i == 0)
-                              ]),
+                        data: (all) {
+                          final entries = _customerTimeline(all);
+                          return entries.isEmpty
+                              ? const Text('No updates yet.',
+                                  style: TextStyle(color: kMuted))
+                              : Column(children: [
+                                  for (var i = 0; i < entries.length; i++)
+                                    _timelineEntry(entries[i],
+                                        isLast: i == entries.length - 1,
+                                        isFirst: i == 0)
+                                ]);
+                        },
                         loading: () =>
                             const Center(child: CircularProgressIndicator()),
                         error: (err, __) => AppErrorView(
@@ -266,6 +280,17 @@ class _ServiceRequestDetailScreenState
                       () => Navigator.of(context).push(MaterialPageRoute(
                           builder: (_) =>
                               ProformaReviewScreen(requestId: requestId)))),
+                // The money step, front and centre: once the invoice is out,
+                // paying is one tap from the booking (it used to hide behind
+                // View Invoice, so customers saw nothing to pay).
+                if (amountDue != null)
+                  _actionButton(
+                      context,
+                      Icons.payment_rounded,
+                      'Pay ₹${amountDue.toStringAsFixed(0)}',
+                      () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) =>
+                              InvoiceViewScreen(requestId: requestId)))),
                 if (sr.status == 'PAYMENT_PENDING' ||
                     sr.status == 'PARTIALLY_PAID' ||
                     sr.status == 'PAID')
@@ -570,6 +595,29 @@ class _ServiceRequestDetailScreenState
     );
   }
 
+  // Newest first. A step with the same label and no note as the one just
+  // above it (automatic retries, several hops at once) adds nothing, so it
+  // is dropped.
+  static List<ActivityLogEntry> _customerTimeline(List<ActivityLogEntry> all) {
+    final out = <ActivityLogEntry>[];
+    for (final e in all) {
+      final prev = out.isEmpty ? null : out.last;
+      if (prev != null &&
+          e.customerNote == null &&
+          prev.customerNote == null &&
+          _entryLabel(prev) == _entryLabel(e)) {
+        continue;
+      }
+      out.add(e);
+    }
+    return out;
+  }
+
+  static String _entryLabel(ActivityLogEntry e) =>
+      e.action == 'STATUS_CHANGED' && e.toStatus != null
+          ? _timelineLabel(e.toStatus!)
+          : _timelineLabel(e.action);
+
   static String _timelineLabel(String action) {
     if (action == 'CREATED') return 'Request received';
     if (action == 'CANCELLED') return 'Booking cancelled';
@@ -621,15 +669,15 @@ class _ServiceRequestDetailScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(_timelineLabel(entry.action),
+                    Text(_entryLabel(entry),
                         style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 13.5,
                             color: isFirst ? kInk : const Color(0xFF334155))),
-                    if (entry.reason != null && entry.reason!.isNotEmpty)
+                    if (entry.customerNote != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Text(entry.reason!,
+                        child: Text(entry.customerNote!,
                             style: const TextStyle(fontSize: 12)),
                       ),
                     const SizedBox(height: 2),

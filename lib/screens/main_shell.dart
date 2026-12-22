@@ -11,7 +11,6 @@ import '../storefront/store_providers.dart';
 import '../storefront/storefront_screen.dart';
 import '../storefront/widgets/store_nav_bar.dart';
 import 'my_services_screen.dart';
-import 'notifications_screen.dart';
 import 'profile_screen.dart';
 import 'service_browse_screen.dart';
 
@@ -117,20 +116,8 @@ class _MainShellState extends ConsumerState<MainShell>
       // reflect it without waiting for the user to pull-to-refresh.
       ref.invalidate(unreadNotificationCountProvider);
       ref.invalidate(myNotificationsProvider);
-
-      final title = message.notification?.title;
-      final body = message.notification?.body;
-      if (body == null) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(title != null ? '$title: $body' : body),
-          action: SnackBarAction(
-            label: 'View',
-            onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const NotificationsScreen())),
-          ),
-        ),
-      );
+      // The banner is shown once, by PushNotificationService; a second one
+      // here queued behind it, so each push had to be dismissed twice.
     });
 
     return AnnotatedRegion<SystemUiOverlayStyle>(

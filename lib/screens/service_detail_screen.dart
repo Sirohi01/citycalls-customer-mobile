@@ -1591,6 +1591,8 @@ class _FavouriteButton extends ConsumerWidget {
                 content: Text(
                   added ? 'Added to favourites' : 'Removed from favourites',
                 ),
+                // Leaves by itself even with the View action.
+                persist: false,
                 action: added
                     ? SnackBarAction(
                         label: 'View',
