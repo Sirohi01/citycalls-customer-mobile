@@ -205,7 +205,10 @@ class AppBanner {
       titleLine1: json['titleLine1'] as String? ?? '',
       titleLine2: json['titleLine2'] as String? ?? '',
       description: json['description'] as String? ?? '',
-      buttonText: json['buttonText'] as String? ?? 'Book a Service',
+      // Admin "Show button" off = no button on the slide (empty text hides it).
+      buttonText: json['showButton'] == false
+          ? ''
+          : (json['buttonText'] as String? ?? 'Book a Service'),
       imageUrl: imageUrl,
       serviceId: _idOf(json['serviceId']),
     );
